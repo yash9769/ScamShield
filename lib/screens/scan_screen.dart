@@ -118,10 +118,7 @@ class _ScanScreenState extends State<ScanScreen>
   /// there was no way to attach the actual voice note or screenshot, although
   /// the analysis code behind them existed.
   Future<void> _pickVoiceNote() async {
-    final picked = await FilePicker.platform.pickFiles(
-      type: FileType.audio,
-      allowMultiple: false,
-    );
+    final picked = await _pickFile(FileType.audio, 'audio files');
     final file = picked?.files.single;
     if (file == null || file.path == null) return;
     if (file.size > _maxAudioBytes) {
@@ -132,6 +129,26 @@ class _ScanScreenState extends State<ScanScreen>
       return;
     }
     await _analyzeAttachment(File(file.path!), isVoice: true, name: file.name);
+  }
+
+  /// The system file picker throws on a phone when storage permission is
+  /// refused or a picker is already open (a double tap). Without this the tap
+  /// would do nothing at all, with no explanation.
+  Future<FilePickerResult?> _pickFile(FileType type, String what) async {
+    try {
+      return await FilePicker.platform.pickFiles(
+        type: type,
+        allowMultiple: false,
+      );
+    } catch (e) {
+      debugPrint('File picker failed: $e');
+      _showSnackBar(
+        'Could not open your $what. Allow file access for ScamShield in '
+        'Settings and try again.',
+        isError: true,
+      );
+      return null;
+    }
   }
 
   Future<void> _pickImage(ImageSource from) async {
@@ -164,10 +181,7 @@ class _ScanScreenState extends State<ScanScreen>
   }
 
   Future<void> _pickImageFile() async {
-    final picked = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      allowMultiple: false,
-    );
+    final picked = await _pickFile(FileType.image, 'images');
     final file = picked?.files.single;
     if (file == null || file.path == null) return;
     if (file.size > _maxImageBytes) {
@@ -201,8 +215,8 @@ class _ScanScreenState extends State<ScanScreen>
     // history as if it had been checked.
     final failed =
         result.reasons.isNotEmpty &&
-        (result.reasons.first.label == 'Voice Note Scan Failed' ||
-            result.reasons.first.label == 'Image Scan Failed' ||
+        (result.reasons.first.label == ApiService.voiceFailedLabel ||
+            result.reasons.first.label == ApiService.imageFailedLabel ||
             result.reasons.first.label == 'Analysis Unavailable');
     if (!failed) {
       try {
@@ -231,9 +245,13 @@ class _ScanScreenState extends State<ScanScreen>
         _feedbackGiven = null;
       });
       if (failed) {
+        final what = isVoice ? 'voice note' : 'image';
+        final why = result.reasons.first.description;
         _showSnackBar(
-          'Could not analyse the ${isVoice ? 'voice note' : 'image'}. It needs the '
-          'ScamShield server: set it up in Profile > Server address.',
+          why == ApiService.uploadUnreachable
+              ? 'Could not analyse the $what. It needs the ScamShield server: '
+                    'check Profile > Server address.'
+              : 'Could not analyse the $what. $why',
           isError: true,
         );
       }

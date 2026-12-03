@@ -245,6 +245,10 @@ void main() {
       final f = File('${dir.path}/shot.png')..writeAsBytesSync([1, 2, 3, 4]);
       final r = await ApiService.analyzeImage(f);
       expect(r.classification, isNot(ScamClassification.safe));
+      // The server's own reason reaches the user, not a generic
+      // "unreachable" that would send them checking the server address.
+      expect(r.reasons.first.label, ApiService.imageFailedLabel);
+      expect(r.reasons.first.description, 'This file is not a readable image.');
     });
 
     test('a recording that cannot be transcribed is not called safe', () async {
@@ -256,6 +260,24 @@ void main() {
       // With no speech-to-text key the server answers 503, and the app must
       // say the note was not analysed rather than invent a verdict.
       expect(r.classification, isNot(ScamClassification.safe));
+      expect(r.reasons.first.label, ApiService.voiceFailedLabel);
+      expect(
+        r.reasons.first.description,
+        isNot(ApiService.uploadUnreachable),
+        reason: 'the server answered, so its reason should be shown',
+      );
+    });
+
+    test('an unreachable server is reported as such', () async {
+      final saved = BackendConfig.baseUrl;
+      await BackendConfig.save('http://127.0.0.1:9');
+      addTearDown(() => BackendConfig.save(saved));
+      final dir = Directory.systemTemp.createTempSync('img_offline');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final f = File('${dir.path}/shot.png')..writeAsBytesSync([1, 2, 3, 4]);
+      final r = await ApiService.analyzeImage(f);
+      expect(r.classification, isNot(ScamClassification.safe));
+      expect(r.reasons.first.description, ApiService.uploadUnreachable);
     });
   }, skip: _liveUrl == null ? _skip : false);
 
@@ -323,6 +345,82 @@ void main() {
         expect(await CloudAccountService.exportAccountData(), isNotNull);
 
         await CloudAccountService.leaveFamily();
+        expect(await CloudAccountService.deleteAccount(), isTrue);
+      },
+    );
+
+    // The two-phone family demo: one person creates the group, another joins
+    // with the invite code, a scam on the second phone reaches the first, and
+    // the first acknowledges it.
+    test(
+      'second person joins by invite code; alert reaches and is acknowledged',
+      () async {
+        final stamp = DateTime.now().millisecondsSinceEpoch;
+        final guardian = 'guardian$stamp@example.com';
+        final protectedUser = 'protected$stamp@example.com';
+
+        await CloudAccountService.register(
+          email: guardian,
+          password: password,
+          displayName: 'Guardian',
+        );
+        final created = await CloudAccountService.createFamily('Two Phones');
+        final code = created.inviteCode!;
+        await CloudAccountService.signOut();
+
+        await CloudAccountService.register(
+          email: protectedUser,
+          password: password,
+          displayName: 'Protected',
+        );
+        final joined = await CloudAccountService.joinFamily(
+          code,
+          role: 'protected',
+        );
+        expect(joined.role, 'protected');
+        expect(joined.members, hasLength(2));
+        expect(
+          await CloudAccountService.registerPushToken('t' * 40),
+          isTrue,
+          reason: 'push token registration rejected',
+        );
+        await CloudAccountService.unregisterPushToken('t' * 40);
+        expect(
+          await CloudAccountService.raiseAlert(
+            classification: 'scam',
+            riskScore: 95,
+            summary: 'OTP scam on the protected phone',
+          ),
+          isTrue,
+        );
+        await CloudAccountService.signOut();
+
+        await CloudAccountService.login(email: guardian, password: password);
+        final seen = (await CloudAccountService.fetchFamily())!;
+        final alert = seen.alerts.firstWhere(
+          (a) => a.summary == 'OTP scam on the protected phone',
+        );
+        expect(alert.acknowledged, isFalse);
+        await CloudAccountService.acknowledgeAlert(alert.id);
+        final after = (await CloudAccountService.fetchFamily())!;
+        expect(
+          after.alerts.firstWhere((a) => a.id == alert.id).acknowledged,
+          isTrue,
+        );
+
+        // A wrong invite code gives a readable error, not a crash.
+        await CloudAccountService.signOut();
+        await CloudAccountService.login(
+          email: protectedUser,
+          password: password,
+        );
+        await CloudAccountService.leaveFamily();
+        await expectLater(
+          CloudAccountService.joinFamily('not-a-real-code'),
+          throwsA(isA<Exception>()),
+        );
+        expect(await CloudAccountService.deleteAccount(), isTrue);
+        await CloudAccountService.login(email: guardian, password: password);
         expect(await CloudAccountService.deleteAccount(), isTrue);
       },
     );

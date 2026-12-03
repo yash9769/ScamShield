@@ -47,14 +47,21 @@ class _OfflineBannerState extends State<OfflineBanner>
           _controller.reverse();
         }
       }
-    });
+    }, onError: (Object e) => debugPrint('Connectivity stream error: $e'));
 
     // Check current state on startup
     _checkInitial();
   }
 
   Future<void> _checkInitial() async {
-    final results = await Connectivity().checkConnectivity();
+    final List<ConnectivityResult> results;
+    try {
+      results = await Connectivity().checkConnectivity();
+    } catch (e) {
+      // Unknown is not offline: never show the banner on a guess.
+      debugPrint('Connectivity check failed: $e');
+      return;
+    }
     final offline = results.every((r) => r == ConnectivityResult.none);
     if (offline && mounted) {
       setState(() => _isOffline = true);

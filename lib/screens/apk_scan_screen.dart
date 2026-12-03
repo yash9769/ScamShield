@@ -554,7 +554,17 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
                   report,
                   fileName: _fileName ?? 'scan.apk',
                 );
-                await OpenFilex.open(pdfPath);
+                final opened = await OpenFilex.open(pdfPath);
+                if (opened.type != ResultType.done && mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'No app on this phone can open PDFs. The file was '
+                        'saved to $pdfPath',
+                      ),
+                    ),
+                  );
+                }
               } catch (e) {
                 if (mounted) {
                   ScaffoldMessenger.of(

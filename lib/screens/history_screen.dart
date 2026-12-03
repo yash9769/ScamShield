@@ -67,10 +67,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
   List<ScanRecord> get _filteredRecords {
     final query = _searchController.text.trim().toLowerCase();
     return _allRecords.where((r) {
-      if (_selectedFilterIndex == 1 && r.classification.toLowerCase() == 'safe') {
+      if (_selectedFilterIndex == 1 &&
+          r.classification.toLowerCase() == 'safe') {
         return false;
       }
-      if (_selectedFilterIndex == 2 && r.classification.toLowerCase() != 'safe') {
+      if (_selectedFilterIndex == 2 &&
+          r.classification.toLowerCase() != 'safe') {
         return false;
       }
       if (query.isNotEmpty) {
@@ -96,7 +98,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
       final file = await ReportGeneratorService.generateComplaintReport(
         record: record,
       );
-      await OpenFilex.open(file.path);
+      final opened = await OpenFilex.open(file.path);
+      if (opened.type != ResultType.done && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'No app on this phone can open PDFs. The file was saved to '
+              '${file.path}',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

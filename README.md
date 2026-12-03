@@ -62,8 +62,8 @@ Features are grouped by category. Status values: ✅ implemented, 🟡 partially
 ### Protection suite (always-on and reach features)
 | Feature | Description | Status |
 |---|---|---|
-| **Real-time SMS screening** | Screens each incoming text as it arrives, using the same engine as manual scans. Opt-in. | ✅ — but see the Play policy note in §24 before shipping |
-| **Scam call screening** | Warns while a known scam number is still ringing. Uses Android 10's `ROLE_CALL_SCREENING`, declares no call-log permission, and **never blocks a call**. Silencing the ringer is a separate opt-in for the device's own local list only. | ✅ (Android 10+) |
+| **Real-time SMS screening** | Would screen each incoming text as it arrives. | ❌ Not in this build: removed from the app and the Android manifest (commit f2369ba). The Kotlin and Dart code is still in the repo but nothing reaches it. Do not demo it. |
+| **Scam call screening** | Would warn while a known scam number is ringing, via Android 10's `ROLE_CALL_SCREENING`. | ❌ Not in this build: removed together with SMS screening. The service is not declared in the manifest, so Android would refuse the role. Do not demo it. |
 | **Home-screen widget** | One tap from a suspicious message to a scan, with a live status line. Push-refreshed, never polled. | ✅ |
 | **Family push notifications** | Wakes a relative's phone when someone in their family group scans something dangerous. | 🟡 (needs `google-services.json` + `FCM_SERVICE_ACCOUNT_FILE` — see §13; alerts still record and display without it) |
 | **Simple Mode** | Replaces the whole interface with one screen, one action and a verdict written as an instruction rather than a score. For the users scams work best on. | ✅ |

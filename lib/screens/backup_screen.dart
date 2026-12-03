@@ -164,7 +164,18 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Future<void> _restoreBackup() async {
-    final picked = await FilePicker.platform.pickFiles(withData: false);
+    FilePickerResult? picked;
+    try {
+      picked = await FilePicker.platform.pickFiles(withData: false);
+    } catch (e) {
+      // Refused storage permission or a picker already open (double tap).
+      _report(
+        'Could not open your files. Allow file access for ScamShield in '
+        'Settings and try again.',
+        isError: true,
+      );
+      return;
+    }
     final path = picked?.files.single.path;
     if (path == null || !mounted) return;
 

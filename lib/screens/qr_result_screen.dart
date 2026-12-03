@@ -140,7 +140,21 @@ class _QrResultScreenState extends State<QrResultScreen> {
       );
       if (go != true) return;
     }
-    await launchUrl(target, mode: LaunchMode.externalApplication);
+    var opened = false;
+    try {
+      opened = await launchUrl(target, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      debugPrint('Could not open $target: $e');
+    }
+    if (!opened && mounted) {
+      // A upi:// code on a phone with no UPI app, for example.
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No app on this phone can open this.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   @override

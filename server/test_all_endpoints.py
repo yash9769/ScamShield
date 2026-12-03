@@ -87,8 +87,12 @@ def test_analyze_voice():
     r = httpx.post(f"{BASE_URL}/analyze-voice", files={"file": ("sample_voice.wav", fake_audio, "audio/wav")})
     print(f"    Status: {r.status_code}")
     data = r.json()
-    print(f"    Voice Analysis Result: {data.get('classification')} (Risk Score: {data.get('riskScore')}/100)")
-    assert r.status_code == 200
+    # These bytes hold no speech. The server must say so (422), or that it has
+    # no transcription service (503) -- never invent a verdict for audio it
+    # could not hear, which is what an unconditional 200 used to mean.
+    assert r.status_code in (422, 503), data
+    assert isinstance(data.get("detail"), str) and data["detail"]
+    print(f"    Refused honestly: {data['detail']}")
 
 def test_analyze_image():
     print("\n[10] Testing POST /analyze-image (Screenshot OCR Analysis)")
@@ -96,8 +100,12 @@ def test_analyze_image():
     r = httpx.post(f"{BASE_URL}/analyze-image", files={"file": ("screenshot.png", fake_image, "image/png")})
     print(f"    Status: {r.status_code}")
     data = r.json()
-    print(f"    Image OCR Result: {data.get('classification')} (Risk Score: {data.get('riskScore')}/100)")
-    assert r.status_code == 200
+    # A truncated PNG is not a readable image: 400 with a reason, not a "safe"
+    # verdict. Real OCR on a real screenshot is covered in
+    # test_media_and_routes.py.
+    assert r.status_code == 400, data
+    assert data.get("detail") == "This file is not a readable image."
+    print(f"    Refused honestly: {data['detail']}")
 
 ADMIN_KEY = "scamshield_admin_sec_key_2026"
 

@@ -53,7 +53,12 @@ class _CybercrimeScreenState extends State<CybercrimeScreen> {
   }
 
   Future<void> _open(Uri uri) async {
-    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    var ok = false;
+    try {
+      ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      debugPrint('Could not open $uri: $e');
+    }
     if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -72,7 +77,18 @@ class _CybercrimeScreenState extends State<CybercrimeScreen> {
       final file = await ReportGeneratorService.generateComplaintReport(
         record: record,
       );
-      await OpenFilex.open(file.path);
+      final opened = await OpenFilex.open(file.path);
+      if (opened.type != ResultType.done && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'No app on this phone can open PDFs. The file was saved to '
+              '${file.path}',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
