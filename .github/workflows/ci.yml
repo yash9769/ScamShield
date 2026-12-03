@@ -54,9 +54,18 @@ jobs:
         with:
           persist-credentials: false
 
+      # Pinned on purpose. An unpinned `stable` moves under us: Flutter > 3.47
+      # deprecates package:flutter/material.dart, so `flutter analyze` reported
+      # 43 infos (every screen) and failed the build with no change to the code.
+      # Move this pin together with the material_ui migration, not by accident.
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: 3.44.3
+
+      # sqflite_common_ffi (used by the widget tests) loads libsqlite3.so.
+      - name: Install SQLite (widget tests)
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
 
       - name: Install packages
         run: flutter pub get
