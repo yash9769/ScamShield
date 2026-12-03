@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'theme.dart';
@@ -31,11 +32,35 @@ import 'screens/consent_screen.dart';
 import 'data/repositories/scan_repository.dart';
 import 'data/repositories/preferences_repository.dart';
 // Conditionally import platform-specific code for web compatibility
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
 
 void main() async {
   try {
     WidgetsFlutterBinding.ensureInitialized();
+
+    // Safety net for release builds: a screen that fails to build shows a short
+    // message instead of Flutter's blank grey box, and an error nobody caught in
+    // async code is logged instead of escaping. Debug builds keep the red error
+    // screen, which is what a developer needs to see.
+    if (kReleaseMode) {
+      ErrorWidget.builder = (details) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.all(16),
+          color: AppColors.background,
+          child: const Text(
+            'Something went wrong on this screen. Go back and try again.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+          ),
+        ),
+      );
+    }
+    PlatformDispatcher.instance.onError = (error, stack) {
+      debugPrint('Uncaught async error: $error\n$stack');
+      return true;
+    };
 
     // Initialize core services with error handling
     // First: every server-backed service reads this address.

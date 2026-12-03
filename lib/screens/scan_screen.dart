@@ -681,45 +681,57 @@ class _ScanScreenState extends State<ScanScreen>
             ),
           const Divider(height: 1),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _inputAction(
-                Icons.content_paste_rounded,
-                'Paste',
-                _pasteFromClipboard,
+              // Five actions on the Image tab are wider than a phone, so they
+              // wrap onto a second line instead of overflowing the card.
+              Expanded(
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _inputAction(
+                      Icons.content_paste_rounded,
+                      'Paste',
+                      _pasteFromClipboard,
+                    ),
+                    _inputAction(
+                      Icons.qr_code_scanner_rounded,
+                      'Scan QR',
+                      _scanQrCode,
+                    ),
+                    if (_activeTab == 2)
+                      _inputAction(
+                        Icons.attach_file_rounded,
+                        'Attach voice note',
+                        _pickVoiceNote,
+                      ),
+                    if (_activeTab == 3) ...[
+                      _inputAction(
+                        Icons.photo_library_outlined,
+                        'Gallery',
+                        () => _pickImage(ImageSource.gallery),
+                      ),
+                      _inputAction(
+                        Icons.photo_camera_outlined,
+                        'Camera',
+                        () => _pickImage(ImageSource.camera),
+                      ),
+                      _inputAction(
+                        Icons.folder_open_outlined,
+                        'Files',
+                        _pickImageFile,
+                      ),
+                    ],
+                  ],
+                ),
               ),
-              _inputAction(
-                Icons.qr_code_scanner_rounded,
-                'Scan QR',
-                _scanQrCode,
-              ),
-              if (_activeTab == 2)
-                _inputAction(
-                  Icons.attach_file_rounded,
-                  'Attach voice note',
-                  _pickVoiceNote,
-                ),
-              if (_activeTab == 3) ...[
-                _inputAction(
-                  Icons.photo_library_outlined,
-                  'Gallery',
-                  () => _pickImage(ImageSource.gallery),
-                ),
-                _inputAction(
-                  Icons.photo_camera_outlined,
-                  'Camera',
-                  () => _pickImage(ImageSource.camera),
-                ),
-                _inputAction(
-                  Icons.folder_open_outlined,
-                  'Files',
-                  _pickImageFile,
-                ),
-              ],
-              const Spacer(),
               if (_controller.text.isNotEmpty)
-                Text(
-                  '${_controller.text.trim().length}',
-                  style: AppText.caption,
+                Padding(
+                  padding: const EdgeInsets.only(left: 8, top: 10),
+                  child: Text(
+                    '${_controller.text.trim().length}',
+                    style: AppText.caption,
+                  ),
                 ),
             ],
           ),
@@ -1234,13 +1246,19 @@ class _ScanScreenState extends State<ScanScreen>
       children: [
         Text('More ways to check', style: AppText.label),
         const SizedBox(height: 10),
-        GridView.count(
-          crossAxisCount: 2,
+        GridView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: 2.3,
+          // A fixed aspect ratio made the tiles shorter on narrow phones and
+          // clipped the two-line subtitle; a height that follows the user's
+          // font size keeps the text inside the tile at any width or scale.
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            mainAxisExtent:
+                78 * (MediaQuery.textScalerOf(context).scale(14) / 14),
+          ),
           children: [
             for (final (icon, title, subtitle, onTap) in scans)
               Pressable(

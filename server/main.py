@@ -1357,64 +1357,137 @@ async def analyze_message(request: Request, body: AnalysisRequest):
     log_audit_event("text", text[:100], res.riskScore, res.classification.value)
     return res
 
+MAX_IMAGE_SIZE = 10 * 1024 * 1024
+MAX_AUDIO_SIZE = 25 * 1024 * 1024  # Groq's Whisper upload limit
+
+def _sniff_audio_extension(contents: bytes, filename: str) -> str:
+    """Whisper picks its decoder from the file extension, and phone recorders
+    often hand over odd or missing ones, so trust the bytes first."""
+    head = contents[:16]
+    if head[:4] == b"RIFF":
+        return ".wav"
+    if head[:3] == b"ID3" or head[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
+        return ".mp3"
+    if head[4:8] == b"ftyp":
+        return ".m4a"
+    if head[:4] == b"OggS":
+        return ".ogg"
+    if head[:4] == b"fLaC":
+        return ".flac"
+    if head[:4] == b"\x1a\x45\xdf\xa3":
+        return ".webm"
+    ext = os.path.splitext(filename or "")[1].lower()
+    return ext if ext in (".wav", ".mp3", ".m4a", ".ogg", ".opus", ".flac", ".webm", ".mp4") else ".m4a"
+
+_AUDIO_MIME = {
+    ".wav": "audio/wav", ".mp3": "audio/mp3", ".m4a": "audio/mp4", ".mp4": "audio/mp4",
+    ".ogg": "audio/ogg", ".opus": "audio/ogg", ".flac": "audio/flac", ".webm": "audio/webm",
+}
+
+async def transcribe_audio(contents: bytes, filename: str) -> Optional[str]:
+    """Speech-to-text for a voice note. Returns None when no transcription
+    provider is configured or every attempt failed, so the caller can say so
+    instead of scoring a recording it never heard."""
+    ext = _sniff_audio_extension(contents, filename)
+    if GROQ_AVAILABLE:
+        for model in ("whisper-large-v3-turbo", "whisper-large-v3"):
+            try:
+                async with _httpx.AsyncClient(timeout=60.0) as client:
+                    resp = await client.post(
+                        "https://api.groq.com/openai/v1/audio/transcriptions",
+                        headers={"Authorization": f"Bearer {_groq_key}"},
+                        files={"file": (f"voice{ext}", contents, _AUDIO_MIME.get(ext, "audio/mp4"))},
+                        data={"model": model, "response_format": "json", "temperature": "0"},
+                    )
+                resp.raise_for_status()
+                return str(resp.json().get("text", "")).strip()
+            except Exception as e:
+                logger.warning(f"Groq {model} transcription failed: {str(e)[:120]}")
+    if gemini_client:
+        for model in GEMINI_MODELS:
+            try:
+                resp = await asyncio.to_thread(
+                    gemini_client.models.generate_content,
+                    model=model,
+                    contents=[
+                        genai_types.Part.from_bytes(data=contents, mime_type=_AUDIO_MIME.get(ext, "audio/mp4")),
+                        "Transcribe the speech in this audio verbatim. Return only the transcript. "
+                        "If there is no speech, return an empty string.",
+                    ],
+                )
+                return (resp.text or "").strip()
+            except Exception as e:
+                logger.warning(f"Gemini {model} transcription failed: {str(e)[:120]}")
+    return None
+
 @app.post("/analyze-voice", response_model=AnalysisResult)
 @limiter.limit("20/minute")
 async def analyze_voice(request: Request, file: UploadFile = File(...)):
-    contents = await file.read()
+    contents = await file.read(MAX_AUDIO_SIZE + 1)
     if not contents:
         raise HTTPException(400, "Audio file is empty.")
-    
-    audio_summary = ""
-    try:
-        import wave
-        with wave.open(io.BytesIO(contents), "rb") as wf:
-            channels = wf.getnchannels()
-            framerate = wf.getframerate()
-            nframes = wf.getnframes()
-            duration = nframes / float(framerate) if framerate > 0 else 0
-            audio_summary = f"WAV Audio file: {duration:.2f}s duration, {framerate}Hz, {channels} ch."
-    except Exception:
-        printable = "".join(chr(b) for b in contents if 32 <= b <= 126)
-        urls = [m.group() for m in URL_RE.finditer(printable)]
-        if urls:
-            audio_summary = f"Audio container analysis ({len(contents)} bytes). Embedded URLs: {' '.join(urls)}"
-        else:
-            audio_summary = f"Audio recording ({len(contents)} bytes). Analysis performed."
+    if len(contents) > MAX_AUDIO_SIZE:
+        raise HTTPException(413, f"Audio exceeds the {MAX_AUDIO_SIZE // (1024 * 1024)} MB limit.")
 
-    result = await analyze_with_groq(audio_summary) or await analyze_with_gemini(audio_summary) or heuristic_analyze(audio_summary)
+    transcript = await transcribe_audio(contents, file.filename or "")
+    if transcript is None:
+        raise HTTPException(503, "Voice transcription is not available on this server right now.")
+    if len(transcript) < 3:
+        raise HTTPException(422, "No speech was detected in this recording.")
+
+    text = transcript[:MAX_TEXT_LENGTH]
+    result = await analyze_with_groq(text) or await analyze_with_gemini(text) or heuristic_analyze(text)
     log_audit_event("voice", file.filename or "voice_note.wav", result.riskScore, result.classification.value)
     return result
+
+_ocr_languages: Optional[str] = None
+
+def _ocr_image_bytes(contents: bytes) -> str:
+    """Reads the text in a screenshot with Tesseract. Blocking, so callers run
+    it in a worker thread. Raises ValueError for a file that is not an image
+    and RuntimeError when OCR itself is not installed."""
+    global _ocr_languages
+    try:
+        import PIL.Image
+        import pytesseract
+    except ImportError:
+        raise RuntimeError("Pillow/pytesseract not installed")
+    try:
+        image = PIL.Image.open(io.BytesIO(contents))
+        image.load()
+    except Exception:
+        raise ValueError("not a readable image")
+    try:
+        if _ocr_languages is None:
+            available = set(pytesseract.get_languages(config=""))
+            wanted = [l for l in ("eng", "hin") if l in available]
+            _ocr_languages = "+".join(wanted) or "eng"
+        return pytesseract.image_to_string(image.convert("RGB"), lang=_ocr_languages, timeout=40)
+    except (pytesseract.TesseractNotFoundError, RuntimeError) as e:
+        raise RuntimeError(str(e))
 
 @app.post("/analyze-image", response_model=AnalysisResult)
 @limiter.limit("20/minute")
 async def analyze_image(request: Request, file: UploadFile = File(...)):
-    contents = await file.read()
+    contents = await file.read(MAX_IMAGE_SIZE + 1)
     if not contents:
         raise HTTPException(400, "Image file is empty.")
-    
-    extracted_text = ""
-    try:
-        import PIL.Image
-        image = PIL.Image.open(io.BytesIO(contents))
-        try:
-            import pytesseract
-            extracted_text = pytesseract.image_to_string(image).strip()
-        except Exception:
-            pass
-            
-        if not extracted_text:
-            info_str = f"Image metadata: format={image.format}, mode={image.mode}, size={image.size}"
-            printable = "".join(chr(b) for b in contents if 32 <= b <= 126)
-            urls = [m.group() for m in URL_RE.finditer(printable)]
-            if urls:
-                extracted_text = f"{info_str}. Extracted URLs from image binary: {' '.join(urls)}"
-            else:
-                extracted_text = f"{info_str}. No printable text extracted from image OCR."
-    except Exception as e:
-        logger.warning(f"Image analysis error: {e}")
-        extracted_text = f"Image binary analysis ({len(contents)} bytes)."
+    if len(contents) > MAX_IMAGE_SIZE:
+        raise HTTPException(413, f"Image exceeds the {MAX_IMAGE_SIZE // (1024 * 1024)} MB limit.")
 
-    result = await analyze_with_groq(extracted_text) or await analyze_with_gemini(extracted_text) or heuristic_analyze(extracted_text)
+    try:
+        extracted = await asyncio.to_thread(_ocr_image_bytes, contents)
+    except ValueError:
+        raise HTTPException(400, "This file is not a readable image.")
+    except RuntimeError as e:
+        logger.warning(f"OCR unavailable: {str(e)[:160]}")
+        raise HTTPException(503, "Text recognition is not available on this server right now.")
+
+    text = " ".join(extracted.split())[:MAX_TEXT_LENGTH]
+    if len(text) < 3:
+        raise HTTPException(422, "No readable text was found in this image.")
+
+    result = await analyze_with_groq(text) or await analyze_with_gemini(text) or heuristic_analyze(text)
     log_audit_event("image", file.filename or "screenshot.png", result.riskScore, result.classification.value)
     return result
 
@@ -1423,7 +1496,7 @@ async def analyze_image(request: Request, file: UploadFile = File(...)):
 async def scan_apk(request: Request, file: UploadFile = File(...)):
     if not (file.filename or "").lower().endswith(".apk"):
         raise HTTPException(400, "Only .apk files are accepted.")
-    contents = await file.read()
+    contents = await file.read(MAX_APK_SIZE + 1)
     if not contents:
         raise HTTPException(400, "File is empty.")
     if len(contents) > MAX_APK_SIZE:
@@ -1563,7 +1636,7 @@ async def report_scam_indicator(request: Request, body: ScamReportRequest):
         category=category,
     )
 
-@app.get("/reputation/{indicator_type}/{indicator_value}", response_model=ReputationResponse)
+@app.get("/reputation/{indicator_type}/{indicator_value:path}", response_model=ReputationResponse)
 @limiter.limit("60/minute")
 async def get_indicator_reputation(request: Request, indicator_type: ScamReportType, indicator_value: str):
     """Checks whether a number/URL/domain has been community-reported as a
@@ -1811,7 +1884,7 @@ async def scan_batch(request: Request, files: List[UploadFile] = File(...)):
         if not (file.filename or "").lower().endswith(".apk"):
             results.append({"filename": file.filename, "status": "skipped", "reason": "Not a .apk file"})
             continue
-        contents = await file.read()
+        contents = await file.read(MAX_APK_SIZE + 1)
         if len(contents) > MAX_APK_SIZE:
             results.append({"filename": file.filename, "status": "skipped", "reason": "File exceeds 100MB limit"})
             continue
@@ -1823,6 +1896,10 @@ async def scan_batch(request: Request, files: List[UploadFile] = File(...)):
                 report = await analyze_apk_file(tmp.name, len(contents))
                 log_audit_event("batch_apk", file.filename or "batch.apk", report["risk"]["score"], report["risk"]["level"])
                 results.append({"filename": file.filename, "status": "scanned", "report": report})
+            except Exception as e:
+                # One broken APK must not throw away the other files' results.
+                logger.error(f"/scan-batch error on {file.filename}: {e}")
+                results.append({"filename": file.filename, "status": "failed", "reason": "Could not analyse this file"})
             finally:
                 try:
                     os.unlink(tmp.name)
@@ -1847,7 +1924,7 @@ async def stats():
         "total_scans_cached":  len(_SCAN_CACHE),
         "total_audit_events":  audit_count,
         "gemini_available":    GEMINI_AVAILABLE,
-        "yara_rules_loaded":   _yara_rules is not None,
+        "yara_rules_loaded":   get_yara_rules() is not None,
         "virustotal":          bool(VIRUSTOTAL_API_KEY),
         "safe_browsing":       bool(GOOGLE_SAFE_BROWSING_KEY),
         "abuseipdb":           bool(ABUSEIPDB_API_KEY),
@@ -1864,7 +1941,7 @@ async def check_email_breach(request: Request, email: str):
     if not EMAIL_REGEX.match(email):
         raise HTTPException(status_code=400, detail="Invalid email format.")
 
-    url = f"https://api.xposedornot.com/v1/breach-analytics?email={email}"
+    url = "https://api.xposedornot.com/v1/breach-analytics"
     headers = {}
     if XPOSEDORNOT_API_KEY:
         headers["x-api-key"] = XPOSEDORNOT_API_KEY
@@ -1872,7 +1949,9 @@ async def check_email_breach(request: Request, email: str):
     from datetime import datetime, timezone
     async with httpx.AsyncClient(timeout=8.0) as client:
         try:
-            response = await client.get(url, headers=headers)
+            # params= percent-encodes the address; a bare "+" in a query string
+            # means a space, so user+tag@gmail.com was looked up as "user tag@...".
+            response = await client.get(url, params={"email": email}, headers=headers)
         except httpx.TimeoutException:
             raise HTTPException(status_code=504, detail="Breach database request timed out.")
         except httpx.RequestError:

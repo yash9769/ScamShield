@@ -13,8 +13,12 @@ androguard, trends, feedback and the rest work on any phone, run `server/` on a 
    Each integration shows `ok: true/false` and why. Fix any `false` before building the APK.
 
 Free tier notes: the service sleeps after ~15 min idle, so the first request takes 30-60 s.
-Accounts/audit use local SQLite and reset on redeploy. Voice (Whisper) and image (EasyOCR)
-are not in `requirements.txt` and will say "unavailable" unless you add them (needs more RAM).
+Accounts/audit use local SQLite and reset on redeploy.
+
+Screenshots: the Docker image installs Tesseract, so image analysis reads the text in the
+picture (English and Hindi) with no key. Voice notes are transcribed with Groq Whisper, so
+they need `GROQ_API_KEY` (or a Gemini key). With neither, the server answers 503 and the app
+says the note could not be analysed. It never reports a recording it could not hear as safe.
 
 Google Safe Browsing: enable "Safe Browsing API" in the Google Cloud project that owns the key,
 and allow it under the key's API restrictions.
@@ -28,5 +32,5 @@ Users can still override the address there.
 
 ## Quick local alternative (demo only)
 
-    cd server && uvicorn main:app --host 0.0.0.0 --port 8000
+    cd server && ADMIN_API_KEY=<any-long-random-string> uvicorn main:app --host 0.0.0.0 --port 8000
     cloudflared tunnel --url http://localhost:8000     # prints a public https URL

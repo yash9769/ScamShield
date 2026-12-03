@@ -144,9 +144,13 @@ class _SafeVaultScreenState extends State<SafeVaultScreen> {
                 color: AppColors.primary,
               ),
               SizedBox(width: 8),
-              Text(
-                'New Vault Item',
-                style: TextStyle(fontWeight: FontWeight.bold),
+              Expanded(
+                child: Text(
+                  'New Vault Item',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ),
@@ -165,6 +169,9 @@ class _SafeVaultScreenState extends State<SafeVaultScreen> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: category,
+                  // Lets the label shrink to the dialog's width; without it
+                  // "Recovery Keys" plus the arrow overflowed on 360 px phones.
+                  isExpanded: true,
                   dropdownColor: AppColors.surface,
                   style: const TextStyle(color: Colors.white),
                   decoration: const InputDecoration(labelText: 'Category'),

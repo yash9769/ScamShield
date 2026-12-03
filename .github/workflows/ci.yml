@@ -22,12 +22,15 @@ jobs:
           python-version: "3.12"
           cache: pip
 
+      - name: Install Tesseract (screenshot OCR)
+        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
+
       - name: Install dependencies
         run: pip install -r server/requirements.txt
 
       - name: Run tests
         working-directory: server
-        run: python -m pytest test_server.py test_dpdp_privacy.py test_domain_intel.py -q
+        run: python -m pytest test_server.py test_dpdp_privacy.py test_domain_intel.py test_media_and_routes.py -q
 
       - name: Audit dependencies for known vulnerabilities
         run: |
