@@ -387,6 +387,8 @@ class RiskInfo(BaseModel):
     level: str
     score: int
     details: List[str]
+    # Points per finding, drawn as "Risk score breakdown" in the app.
+    breakdown: List[dict] = []
 
 class FileInfo(BaseModel):
     md5: str
@@ -1043,13 +1045,20 @@ SECRET_PATTERNS = {
 APK_URL_RE       = re.compile(r"https?://[^\s\"'<>]{4,200}")
 PRINTABLE_STR_RE = re.compile(rb"[\x20-\x7e]{6,}")
 
+# "says" is what the finding means for the person, shown in the app.
 DANGEROUS_PERMS = {
-    "sms":      {"suffixes": ["RECEIVE_SMS", "READ_SMS", "SEND_SMS"],    "score": 30},
-    "overlay":  {"suffixes": ["SYSTEM_ALERT_WINDOW", "BIND_ACCESSIBILITY_SERVICE"], "score": 35},
-    "install":  {"suffixes": ["INSTALL_PACKAGES", "REQUEST_INSTALL_PACKAGES"],      "score": 20},
-    "contacts": {"suffixes": ["READ_CONTACTS", "READ_CALL_LOG"],                    "score": 8},
-    "location": {"suffixes": ["ACCESS_FINE_LOCATION", "ACCESS_BACKGROUND_LOCATION"],"score": 10},
-    "admin":    {"suffixes": ["BIND_DEVICE_ADMIN", "MANAGE_DEVICE_ADMINS"],         "score": 40},
+    "sms":      {"suffixes": ["RECEIVE_SMS", "READ_SMS", "SEND_SMS"],    "score": 30,
+                 "says": "Can read or send your SMS, including bank OTPs"},
+    "overlay":  {"suffixes": ["SYSTEM_ALERT_WINDOW", "BIND_ACCESSIBILITY_SERVICE"], "score": 35,
+                 "says": "Can draw over other apps or control your screen, as banking trojans do"},
+    "install":  {"suffixes": ["INSTALL_PACKAGES", "REQUEST_INSTALL_PACKAGES"],      "score": 20,
+                 "says": "Can install other apps"},
+    "contacts": {"suffixes": ["READ_CONTACTS", "READ_CALL_LOG"],                    "score": 8,
+                 "says": "Can read your contacts or call history"},
+    "location": {"suffixes": ["ACCESS_FINE_LOCATION", "ACCESS_BACKGROUND_LOCATION"],"score": 10,
+                 "says": "Can track your location"},
+    "admin":    {"suffixes": ["BIND_DEVICE_ADMIN", "MANAGE_DEVICE_ADMINS"],         "score": 40,
+                 "says": "Can make itself a device administrator, so it is hard to remove"},
 }
 
 _yara_rules    = None
@@ -1131,6 +1140,72 @@ def _cache_put(k: str, v: dict):
     while len(_SCAN_CACHE) > _CACHE_MAX:
         _SCAN_CACHE.popitem(last=False)
 
+ANDROID_NS_PERMISSION = "{http://schemas.android.com/apk/res/android}permission"
+
+# Hosts whose URLs are XML namespaces or library documentation links. They are
+# in nearly every APK and say nothing about where the app connects. Kept in
+# step with ignoreDomains in lib/services/apk_analyzer_service.dart.
+BOILERPLATE_URL_HOSTS = {
+    "schemas.android.com", "www.w3.org", "w3.org", "ns.adobe.com", "xmlpull.org",
+    "www.xmlpull.org", "schemas.xmlsoap.org", "purl.org", "java.sun.com",
+    "developer.android.com", "kotlinlang.org", "apache.org", "www.apache.org",
+    "youtrack.jetbrains.com", "flutter.dev",
+}
+
+
+def _is_boilerplate_url(url: str) -> bool:
+    try:
+        return (urlparse(url).hostname or "").lower() in BOILERPLATE_URL_HOSTS
+    except ValueError:
+        return False
+
+
+def _component_permissions(apk) -> List[str]:
+    """android:permission values on the manifest's elements, such as
+    BIND_ACCESSIBILITY_SERVICE on a service or BIND_DEVICE_ADMIN on a receiver."""
+    try:
+        manifest = apk.get_android_manifest_xml()
+        if manifest is None:
+            return []
+        return sorted({
+            el.get(ANDROID_NS_PERMISSION)
+            for el in manifest.iter()
+            if isinstance(el.tag, str) and el.get(ANDROID_NS_PERMISSION)
+        })
+    except Exception:
+        return []
+
+
+def _safe_browsing_section(results: List[dict]) -> dict:
+    """The report's Safe Browsing part. "checked" only when Google answered
+    for every address: a key that Google refuses must not read as "all the
+    app's web addresses are clean"."""
+    checked = bool(results) and all(r.get("checked") for r in results)
+    section: dict = {"results": results, "checked": checked}
+    if results and not checked:
+        if not GOOGLE_SAFE_BROWSING_KEY:
+            section["note"] = ("Safe Browsing is not set up on the server, so the "
+                               "app's web addresses were not checked.")
+        else:
+            why = next((r.get("note") for r in results if r.get("note")), "")
+            section["note"] = ("Google Safe Browsing could not check the app's web "
+                               f"addresses. {why}").strip()
+    return section
+
+
+NOT_AN_APP = "This file is not an Android app. It may be damaged or only renamed to .apk."
+
+
+def _is_android_package(contents: bytes) -> bool:
+    """A ZIP that holds an AndroidManifest.xml. Any other ZIP renamed to .apk
+    is not an app, and scoring it would report a made-up risk."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(contents)) as z:
+            return "AndroidManifest.xml" in z.namelist()
+    except (zipfile.BadZipFile, ValueError):
+        return False
+
+
 async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
     with open(apk_path, "rb") as f:
         raw = f.read()
@@ -1150,6 +1225,7 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
 
     # 1. Androguard manifest / permission / cert analysis
     permissions, package_name, certificates = [], "unknown", []
+    component_permissions: List[str] = []
     is_signed, androguard_status = False, "unavailable"
     if ANDROGUARD_AVAILABLE:
         try:
@@ -1158,6 +1234,7 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
             # and a host can restart a service that stops answering.
             apk          = await asyncio.to_thread(AndroguardAPK, apk_path)
             permissions  = apk.get_permissions() or []
+            component_permissions = _component_permissions(apk)
             package_name = apk.get_package() or "unknown"
             is_signed    = apk.is_signed()
             if is_signed:
@@ -1173,20 +1250,24 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
             androguard_status = f"error: {str(e)[:80]}"
             logger.warning(f"Androguard failed: {e}")
 
-    perm_str = " ".join(permissions).upper()
+    # An accessibility service or device-admin receiver is declared on the
+    # app's own components, not requested with <uses-permission>, so
+    # get_permissions() alone never shows the two strongest banking-trojan
+    # signs.
+    perm_str = " ".join(permissions + component_permissions).upper()
     for group, cfg in DANGEROUS_PERMS.items():
         matched = [s for s in cfg["suffixes"] if s in perm_str]
         if matched:
             pts = cfg["score"]; score += pts
-            label = f"Dangerous permission: {', '.join(matched)}"
-            risk_factors.append(f"Dangerous permission group '{group}': {', '.join(matched)} (+{pts} risk points).")
+            label = f"{cfg['says']} ({', '.join(matched)})"
+            risk_factors.append(f"{cfg['says']} ({', '.join(matched)}).")
             risk_breakdown.append({"factor": label, "points": pts, "category": "permissions"})
             dangerous_permissions.extend(matched)
 
     if androguard_status == "success" and not is_signed:
-        risk_factors.append("APK is not cryptographically signed — unusual for legitimate apps.")
+        risk_factors.append("The app is not signed by its maker, which genuine apps always are.")
         score += 20
-        risk_breakdown.append({"factor": "Unsigned APK", "points": 20, "category": "manifest"})
+        risk_breakdown.append({"factor": "Not signed by its maker", "points": 20, "category": "manifest"})
 
     # 2. String extraction
     blob = await asyncio.to_thread(extract_strings, apk_path)
@@ -1204,14 +1285,14 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
         risk_breakdown.append({"factor": f"Hardcoded secrets ({', '.join(secrets_found.keys())})", "points": pts, "category": "secrets"})
 
     # 4. URL extraction + suspicious URL check
-    urls = sorted(set(APK_URL_RE.findall(text)))[:50]
+    urls = sorted(u for u in set(APK_URL_RE.findall(text)) if not _is_boilerplate_url(u))[:50]
     suspicious_indicators = ["bit.ly", "tinyurl", "ngrok", "free", "prize", "earn", "money"]
     suspicious_urls = [u for u in urls if any(s in u.lower() for s in suspicious_indicators)]
     if urls:
         pts = 10 + (10 if suspicious_urls else 0); score += pts
-        risk_factors.append(f"Extracted {len(urls)} network endpoint(s)" +
-                            (f", {len(suspicious_urls)} suspicious." if suspicious_urls else "."))
-        risk_breakdown.append({"factor": f"Network endpoints ({len(urls)} found{', '+str(len(suspicious_urls))+' suspicious' if suspicious_urls else ''})", "points": pts, "category": "network"})
+        risk_factors.append(f"Contains {len(urls)} web address(es) it may connect to" +
+                            (f", {len(suspicious_urls)} of them suspicious." if suspicious_urls else "."))
+        risk_breakdown.append({"factor": f"Web addresses inside the app ({len(urls)}{', '+str(len(suspicious_urls))+' suspicious' if suspicious_urls else ''})", "points": pts, "category": "network"})
 
     # 5. YARA signatures
     yara_matches: List[str] = []
@@ -1278,8 +1359,13 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
     if not risk_factors:
         risk_factors.append("No major threat patterns found in static analysis.")
 
-    if not risk_breakdown:
-        risk_breakdown.append({"factor": "Baseline (no threats detected)", "points": 15, "category": "baseline"})
+    # The starting score is listed too, so the lines add up to the total the
+    # app shows under them (unless the total was capped at 100).
+    risk_breakdown.insert(0, {
+        "factor": "Starting score for any app installed from outside the Play Store"
+        if len(risk_breakdown) else "Starting score (no threats detected)",
+        "points": 15, "category": "baseline",
+    })
 
     report = {
         "scan_mode": "server",
@@ -1301,7 +1387,11 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
         "file_info": {"md5": md5, "sha1": sha1, "sha256": sha256, "size": file_size},
         "androguard": {
             "status": androguard_status,
-            "permissions": permissions,
+            # Requested permissions, then those declared on components (an
+            # accessibility service, a device-admin receiver), so the app's
+            # list shows every permission it highlights.
+            "permissions": permissions + [c for c in component_permissions if c not in permissions],
+            "component_permissions": component_permissions,
             "dangerous_permissions": dangerous_permissions,
             "package_name": package_name,
             "certificates": certificates,
@@ -1310,7 +1400,7 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
         "yara": {"matches": yara_matches},
         "osint": {
             "virustotal":    {**vt_result},
-            "safe_browsing": {"results": gsb_results, "checked": bool(GOOGLE_SAFE_BROWSING_KEY)},
+            "safe_browsing": _safe_browsing_section(gsb_results),
             "domain_intel":  {"results": domain_intel_results, "checked": True},
         },
     }
@@ -1525,14 +1615,16 @@ async def analyze_image(request: Request, file: UploadFile = File(...)):
 @limiter.limit("10/minute")
 async def scan_apk(request: Request, file: UploadFile = File(...)):
     if not (file.filename or "").lower().endswith(".apk"):
-        raise HTTPException(400, "Only .apk files are accepted.")
+        raise HTTPException(400, "Only Android apps (.apk files) can be scanned here.")
     contents = await file.read(MAX_APK_SIZE + 1)
     if not contents:
-        raise HTTPException(400, "File is empty.")
+        raise HTTPException(400, "This file is empty.")
     if len(contents) > MAX_APK_SIZE:
-        raise HTTPException(413, f"File exceeds {MAX_APK_SIZE // (1024*1024)} MB limit.")
+        raise HTTPException(413, f"This file is larger than the {MAX_APK_SIZE // (1024*1024)} MB limit.")
     if not zipfile.is_zipfile(io.BytesIO(contents)):
-        raise HTTPException(400, "File is not a valid APK (not a ZIP archive).")
+        raise HTTPException(400, NOT_AN_APP)
+    if not _is_android_package(contents):
+        raise HTTPException(400, NOT_AN_APP)
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".apk")
     try:
         tmp.write(contents)
@@ -1918,7 +2010,7 @@ async def scan_batch(request: Request, files: List[UploadFile] = File(...)):
         if len(contents) > MAX_APK_SIZE:
             results.append({"filename": file.filename, "status": "skipped", "reason": "File exceeds 100MB limit"})
             continue
-        if contents and zipfile.is_zipfile(io.BytesIO(contents)):
+        if contents and _is_android_package(contents):
             tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".apk")
             try:
                 tmp.write(contents)

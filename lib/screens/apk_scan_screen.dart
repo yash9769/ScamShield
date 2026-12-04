@@ -2,14 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:open_filex/open_filex.dart';
+import '../services/apk_analyzer_service.dart' show ApkScanException;
 import '../services/scanner_service.dart';
 import '../services/report_generator_service.dart';
 import '../data/repositories/scan_repository.dart';
 import '../data/models/scan_record.dart';
 import '../theme.dart';
+import '../widgets/ui_kit.dart';
 
 class ApkScanScreen extends StatefulWidget {
-  const ApkScanScreen({super.key});
+  const ApkScanScreen({super.key, this.initialReport, this.initialFileName});
+
+  /// Opens the screen on a finished report. Tests use it to draw a real
+  /// server report: a widget test's fake clock stalls the file upload.
+  @visibleForTesting
+  final Map<String, dynamic>? initialReport;
+  @visibleForTesting
+  final String? initialFileName;
 
   @override
   State<ApkScanScreen> createState() => _ApkScanScreenState();
@@ -29,6 +38,13 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
     'Synthesizing threat intelligence report',
   ];
   int _currentStageIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _report = widget.initialReport;
+    _fileName = widget.initialFileName;
+  }
 
   Future<void> _pickAndScanApk() async {
     try {
@@ -90,9 +106,12 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
         }
       }
     } catch (e) {
+      debugPrint('APK scan failed: $e');
       if (mounted) {
         setState(() {
-          _error = 'Scan failed: $e';
+          _error = e is ApkScanException
+              ? e.message
+              : 'The scan could not finish. Check the file and try again.';
           _isScanning = false;
         });
       }
@@ -263,7 +282,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
                   border: Border.all(color: AppColors.danger),
                 ),
                 child: Text(
-                  'Error: $_error',
+                  _error!,
                   style: const TextStyle(
                     color: AppColors.danger,
                     fontWeight: FontWeight.bold,
@@ -308,7 +327,10 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
           const SizedBox(height: 16),
           ElevatedButton.icon(
             onPressed: _isScanning ? null : _pickAndScanApk,
-            icon: const Icon(Icons.file_open_outlined, color: AppColors.onPrimary),
+            icon: const Icon(
+              Icons.file_open_outlined,
+              color: AppColors.onPrimary,
+            ),
             label: Text(
               _fileName != null ? 'Select different APK' : 'Choose APK file',
               style: const TextStyle(
@@ -470,7 +492,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // ── 1. SECURITY VERDICT ────────────────────────────────────────────
-        _buildVerdictCard(level, score, levelColor, riskDetails, scanMode),
+        _buildVerdictCard(score, level, scanMode),
         const SizedBox(height: 20),
 
         // ── 2. SECURITY FINDINGS ──────────────────────────────────────────
@@ -496,7 +518,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
         const SizedBox(height: 20),
 
         // ── 5. Yara signatures ────────────────────────────────────────────
-        _buildSectionHeader('Yara signatures', Icons.pest_control),
+        _buildSectionHeader('Malware signatures (YARA)', Icons.pest_control),
         const SizedBox(height: 8),
         _buildYaraCard(yaraMatches),
         const SizedBox(height: 20),
@@ -591,116 +613,45 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
 
   // ── Section Builders ───────────────────────────────────────────────────────
 
-  Widget _buildVerdictCard(
-    String level,
-    int score,
-    Color levelColor,
-    List<String> riskDetails,
-    String scanMode,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: levelColor.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: levelColor, width: 2),
+  Widget _buildVerdictCard(int score, String level, String scanMode) {
+    // The same verdict panel as a message check, so an app and a message
+    // read the same way. The level's bands match how history saves the scan.
+    final classification = level == 'CRITICAL' || level == 'HIGH'
+        ? 'scam'
+        : level == 'MEDIUM'
+        ? 'suspicious'
+        : 'safe';
+    final (headline, advice) = switch (classification) {
+      'scam' => (
+        'Do not install this app',
+        'It shows signs found in harmful apps. Delete the file, and do not '
+            'install it even if someone tells you to.',
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'RISK LEVEL: $level',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: levelColor,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Score: $score / 100',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-              Icon(
-                level == 'LOW'
-                    ? Icons.verified_user
-                    : level == 'MEDIUM'
-                    ? Icons.warning_amber_rounded
-                    : Icons.dangerous_outlined,
-                color: levelColor,
-                size: 48,
-              ),
-            ],
-          ),
-          if (riskDetails.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            const Divider(color: AppColors.surfaceLight),
-            const SizedBox(height: 8),
-            const Text(
-              'Why this score?',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            ...riskDetails
-                .take(3)
-                .map(
-                  (d) => Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          '• ',
-                          style: TextStyle(color: AppColors.textSecondary),
-                        ),
-                        Expanded(
-                          child: Text(
-                            d,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-          ],
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceLight,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              scanMode == 'server'
-                  ? '🛡 Full Server Analysis'
-                  : '📱 On-Device Analysis',
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
-        ],
+      'suspicious' => (
+        'Be careful with this app',
+        'Install it only if you trust where it came from. Apps from the '
+            'Play Store are safer.',
       ),
+      _ => (
+        'No danger signs found',
+        'Our checks found nothing harmful. Still, install apps only from '
+            'sources you trust.',
+      ),
+    };
+    final checkedBy = scanMode == 'server'
+        ? "Checked by ScamShield's server."
+        : 'Checked on this phone.';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        VerdictPanel(classification, headline: headline, advice: advice),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          'Risk score: $score out of 100 (${level.toLowerCase()} risk). '
+          '$checkedBy',
+          style: AppText.secondary,
+        ),
+      ],
     );
   }
 
@@ -827,14 +778,18 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
             size: 20,
           ),
           const SizedBox(width: 8),
-          Text(
-            flagged.isNotEmpty
-                ? '${flagged.length} URL(s) flagged as dangerous'
-                : 'All ${results.length} checked URL(s) clean',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: flagged.isNotEmpty ? AppColors.danger : AppColors.success,
-              fontSize: 14,
+          Expanded(
+            child: Text(
+              flagged.isNotEmpty
+                  ? '${flagged.length} web address(es) flagged as dangerous'
+                  : 'All ${results.length} web addresses checked: none flagged',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: flagged.isNotEmpty
+                    ? AppColors.danger
+                    : AppColors.success,
+                fontSize: 14,
+              ),
             ),
           ),
         ],
@@ -885,9 +840,11 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
               size: 18,
             ),
             SizedBox(width: 8),
-            Text(
-              'No configured YARA signatures matched.',
-              style: TextStyle(color: AppColors.success, fontSize: 13),
+            Expanded(
+              child: Text(
+                'No known malware signatures matched.',
+                style: TextStyle(color: AppColors.success, fontSize: 13),
+              ),
             ),
           ],
         ),

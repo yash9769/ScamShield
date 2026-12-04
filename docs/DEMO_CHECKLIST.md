@@ -40,7 +40,7 @@ automated checks. The app talks to `server/` (not `backend/`, which the app reje
 | Link in a message | add `http://sbi-kyc-update.xyz` to the scam text | Safe Browsing / VirusTotal keys for live verdicts |
 | Screenshot scan | Image tab -> Gallery, pick a screenshot of a scam SMS | Tesseract (already in the server image) |
 | Voice note scan | Voice tab -> attach a recorded scam call | `GROQ_API_KEY` or `GEMINI_API_KEY` |
-| APK scan | APK tab -> pick any `.apk` | androguard and YARA are in the server image; VirusTotal key for the cloud verdict |
+| APK scan | Check tab -> More ways to check -> App (APK), pick an `.apk`. For a red "Do not install" verdict use an app that reads SMS or has an accessibility service; a plain app shows green | androguard and YARA are in the server image; VirusTotal key for the cloud verdict, a working Safe Browsing key for its web addresses |
 | QR / UPI | Scan QR with a UPI code | camera permission, real phone |
 | Email breach check | Email leak -> enter an address | server must reach the breach database |
 | Report + reputation | Report a number, then check it again | none |
@@ -50,6 +50,8 @@ automated checks. The app talks to `server/` (not `backend/`, which the app reje
 
 ## If something goes wrong on stage
 
+- **An APK scan says "This file is not an Android app"**: the file is damaged or only renamed to
+  `.apk`. Pick a real app file.
 - **"Analysis Unavailable"** means the phone could not reach the server. Check the address in
   Profile -> Server address, and that the server has woken up.
 - **Voice or image says it could not be analysed**: the message now gives the server's reason.
