@@ -144,9 +144,13 @@ class _SafeVaultScreenState extends State<SafeVaultScreen> {
                 color: AppColors.primary,
               ),
               SizedBox(width: 8),
-              Text(
-                'New Vault Item',
-                style: TextStyle(fontWeight: FontWeight.bold),
+              Expanded(
+                child: Text(
+                  'New Vault Item',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ),
@@ -156,7 +160,7 @@ class _SafeVaultScreenState extends State<SafeVaultScreen> {
               children: [
                 TextField(
                   controller: titleController,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: AppColors.textPrimary),
                   decoration: const InputDecoration(
                     labelText: 'Title / Service Name',
                     hintText: 'e.g. Banking Passcode',
@@ -165,8 +169,11 @@ class _SafeVaultScreenState extends State<SafeVaultScreen> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: category,
+                  // Lets the label shrink to the dialog's width; without it
+                  // "Recovery Keys" plus the arrow overflowed on 360 px phones.
+                  isExpanded: true,
                   dropdownColor: AppColors.surface,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: AppColors.textPrimary),
                   decoration: const InputDecoration(labelText: 'Category'),
                   items:
                       ['Passwords', 'Bank PIN', 'Recovery Keys', 'Private Note']
@@ -180,7 +187,7 @@ class _SafeVaultScreenState extends State<SafeVaultScreen> {
                 TextField(
                   controller: contentController,
                   maxLines: 3,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: AppColors.textPrimary),
                   decoration: const InputDecoration(
                     labelText: 'Encrypted Content / Key',
                     hintText: 'Stored encrypted on device only',
@@ -217,7 +224,7 @@ class _SafeVaultScreenState extends State<SafeVaultScreen> {
               child: const Text(
                 'Encrypt & Save',
                 style: TextStyle(
-                  color: Colors.black,
+                  color: AppColors.onPrimary,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -338,11 +345,11 @@ class _SafeVaultScreenState extends State<SafeVaultScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _addNote,
         backgroundColor: AppColors.primary,
-        foregroundColor: Colors.black,
+        foregroundColor: AppColors.onPrimary,
         icon: const Icon(Icons.lock_clock_outlined),
         label: const Text(
-          'NEW VAULT ITEM',
-          style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5),
+          'New vault item',
+          style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0),
         ),
       ),
     );
@@ -388,7 +395,7 @@ class _SafeVaultScreenState extends State<SafeVaultScreen> {
                   '(Android Keystore / iOS Keychain). Never leaves this device.',
                   style: const TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 12,
+                    fontSize: 13,
                   ),
                 ),
               ],
@@ -549,7 +556,7 @@ class _SafeVaultScreenState extends State<SafeVaultScreen> {
                           note.category,
                           style: const TextStyle(
                             color: AppColors.primary,
-                            fontSize: 10,
+                            fontSize: 13,
                             fontWeight: FontWeight.bold,
                           ),
                         ),

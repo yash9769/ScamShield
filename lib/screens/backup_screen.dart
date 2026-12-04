@@ -84,7 +84,7 @@ class _BackupScreenState extends State<BackupScreen> {
               // Saying why avoids it reading as a hang.
               'Deriving the encryption key — this takes a few seconds by design.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
             ),
           ],
           if (_status != null) ...[
@@ -164,7 +164,18 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Future<void> _restoreBackup() async {
-    final picked = await FilePicker.platform.pickFiles(withData: false);
+    FilePickerResult? picked;
+    try {
+      picked = await FilePicker.platform.pickFiles(withData: false);
+    } catch (e) {
+      // Refused storage permission or a picker already open (double tap).
+      _report(
+        'Could not open your files. Allow file access for ScamShield in '
+        'Settings and try again.',
+        isError: true,
+      );
+      return;
+    }
     final path = picked?.files.single.path;
     if (path == null || !mounted) return;
 
@@ -259,7 +270,7 @@ class _BackupScreenState extends State<BackupScreen> {
                   body,
                   style: const TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 12.5,
+                    fontSize: 13,
                     height: 1.45,
                   ),
                 ),
@@ -304,7 +315,7 @@ class _BackupScreenState extends State<BackupScreen> {
                     error!,
                     style: const TextStyle(
                       color: AppColors.danger,
-                      fontSize: 12,
+                      fontSize: 13,
                     ),
                   ),
                 ],
@@ -343,7 +354,7 @@ class _BackupScreenState extends State<BackupScreen> {
               child: const Text(
                 'Continue',
                 style: TextStyle(
-                  color: Colors.black,
+                  color: AppColors.onPrimary,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -392,7 +403,7 @@ class _BackupScreenState extends State<BackupScreen> {
                   body,
                   style: const TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 12.5,
+                    fontSize: 13,
                     height: 1.45,
                   ),
                 ),
@@ -413,13 +424,13 @@ class _BackupScreenState extends State<BackupScreen> {
     final child = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(icon, size: 18, color: filled ? Colors.black : AppColors.primary),
+        Icon(icon, size: 18, color: filled ? AppColors.onPrimary : AppColors.primary),
         const SizedBox(width: 10),
         Text(
           label,
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            color: filled ? Colors.black : AppColors.primary,
+            color: filled ? AppColors.onPrimary : AppColors.primary,
           ),
         ),
       ],

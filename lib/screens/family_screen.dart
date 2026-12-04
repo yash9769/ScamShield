@@ -58,7 +58,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
       SnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: isError ? AppColors.danger : AppColors.surfaceLight,
+        backgroundColor: isError ? AppColors.danger : AppColors.textPrimary,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
@@ -146,7 +146,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   'server, because the warning has to reach their phone.',
                   style: TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 12.5,
+                    fontSize: 13,
                     height: 1.45,
                   ),
                 ),
@@ -165,7 +165,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     child: const Text(
                       'Set up sync & family',
                       style: TextStyle(
-                        color: Colors.black,
+                        color: AppColors.onPrimary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -286,7 +286,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
             body,
             style: const TextStyle(
               color: AppColors.textSecondary,
-              fontSize: 12.5,
+              fontSize: 13,
               height: 1.4,
             ),
           ),
@@ -306,7 +306,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     child: Text(
                       buttonLabel,
                       style: const TextStyle(
-                        color: Colors.black,
+                        color: AppColors.onPrimary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -355,7 +355,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
         Reveal(
           delay: Reveal.step(2),
           child: _sectionTitle(
-            unacked.isEmpty ? 'ALERTS' : 'ALERTS (${unacked.length} NEW)',
+            unacked.isEmpty ? 'Alerts' : 'Alerts (${unacked.length} new)',
           ),
         ),
         const SizedBox(height: 8),
@@ -379,7 +379,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     'No alerts. You\'ll see one here when a family member scans something dangerous.',
                     style: TextStyle(
                       color: AppColors.textSecondary,
-                      fontSize: 12.5,
+                      fontSize: 13,
                       height: 1.4,
                     ),
                   ),
@@ -405,7 +405,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
   Widget _sectionTitle(String text) => Text(
     text,
     style: const TextStyle(
-      fontSize: 10.5,
+      fontSize: 13,
       fontWeight: FontWeight.w700,
       color: AppColors.textSecondary,
       letterSpacing: 0,
@@ -432,14 +432,14 @@ class _FamilyScreenState extends State<FamilyScreen> {
             'You joined as ${family.role == 'protected' ? 'a protected member' : 'a guardian'}.',
             style: const TextStyle(
               color: AppColors.textSecondary,
-              fontSize: 12,
+              fontSize: 13,
             ),
           ),
           const SizedBox(height: 16),
           const Text(
-            'INVITE CODE',
+            'Invite code',
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 13,
               fontWeight: FontWeight.w700,
               color: AppColors.textSecondary,
               letterSpacing: 0,
@@ -490,7 +490,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
             'Anyone with this code can join and see the group\'s alerts — share it only with family.',
             style: TextStyle(
               color: AppColors.textSecondary,
-              fontSize: 11,
+              fontSize: 13,
               height: 1.35,
             ),
           ),
@@ -530,14 +530,14 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   m.isYou ? '${m.label} (you)' : m.label,
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
-                    fontSize: 13.5,
+                    fontSize: 14,
                   ),
                 ),
                 Text(
                   m.email,
                   style: const TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 11,
+                    fontSize: 13,
                   ),
                 ),
               ],
@@ -552,9 +552,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              m.role == 'protected' ? 'PROTECTED' : 'GUARDIAN',
+              m.role == 'protected' ? 'Protected' : 'Guardian',
               style: TextStyle(
-                fontSize: 9,
+                fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: m.role == 'protected'
                     ? AppColors.warning
@@ -593,7 +593,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '${a.fromDisplay} scanned a ${(a.classification ?? 'risky').toUpperCase()}',
+                  '${a.fromDisplay} scanned a ${(a.classification ?? 'risky').toLowerCase()}',
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
@@ -606,7 +606,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   style: TextStyle(
                     color: color,
                     fontWeight: FontWeight.w700,
-                    fontSize: 12,
+                    fontSize: 13,
                   ),
                 ),
             ],
@@ -617,7 +617,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
               a.summary!,
               style: const TextStyle(
                 color: AppColors.textSecondary,
-                fontSize: 12,
+                fontSize: 13,
                 height: 1.35,
               ),
             ),
@@ -630,7 +630,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   a.createdAt!,
                   style: const TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 10,
+                    fontSize: 13,
                   ),
                 ),
               const Spacer(),
@@ -639,7 +639,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   'Seen',
                   style: TextStyle(
                     color: AppColors.success,
-                    fontSize: 11,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
                 )
@@ -659,7 +659,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     'Mark as seen',
                     style: TextStyle(
                       color: AppColors.primary,
-                      fontSize: 11.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -712,7 +712,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                 'links your phones together and carries family alerts.',
                 style: TextStyle(
                   color: AppColors.textSecondary,
-                  fontSize: 12,
+                  fontSize: 13,
                   height: 1.4,
                 ),
               ),
@@ -745,7 +745,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                           'What this changes',
                           style: TextStyle(
                             color: AppColors.warning,
-                            fontSize: 11.5,
+                            fontSize: 13,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -761,7 +761,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                       'Settings > Privacy & Data > Delete Account.',
                       style: TextStyle(
                         color: AppColors.textSecondary,
-                        fontSize: 11.5,
+                        fontSize: 13,
                         height: 1.4,
                       ),
                     ),
@@ -779,7 +779,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                         'Read the full Privacy Policy',
                         style: TextStyle(
                           color: AppColors.primary,
-                          fontSize: 11.5,
+                          fontSize: 13,
                           fontWeight: FontWeight.w600,
                           decoration: TextDecoration.underline,
                         ),
@@ -807,7 +807,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                       : null,
                   helperStyle: const TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 11,
+                    fontSize: 13,
                   ),
                 ),
               ),
@@ -815,7 +815,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                 const SizedBox(height: 10),
                 Text(
                   error!,
-                  style: const TextStyle(color: AppColors.danger, fontSize: 12),
+                  style: const TextStyle(color: AppColors.danger, fontSize: 13),
                 ),
               ],
               const SizedBox(height: 18),
@@ -869,13 +869,13 @@ class _FamilyScreenState extends State<FamilyScreen> {
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.4,
-                            color: Colors.black,
+                            color: AppColors.onPrimary,
                           ),
                         )
                       : Text(
                           isRegister ? 'Create account' : 'Sign in',
                           style: const TextStyle(
-                            color: Colors.black,
+                            color: AppColors.onPrimary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -972,7 +972,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   Text(
                     subtitle,
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 13,
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -1048,9 +1048,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
               const Text(
                 'Your role',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 13,
                   color: AppColors.textSecondary,
-                  letterSpacing: 0.8,
+                  letterSpacing: 0,
                 ),
               ),
               const SizedBox(height: 8),

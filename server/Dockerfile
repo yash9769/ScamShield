@@ -1,7 +1,9 @@
 FROM python:3.11-slim
 
 # yara-python and androguard compile or need build tools on some platforms.
+# tesseract-ocr(+eng/hin data) reads the text in screenshots for /analyze-image.
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential libssl-dev \
+        tesseract-ocr tesseract-ocr-eng tesseract-ocr-hin \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

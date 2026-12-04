@@ -68,9 +68,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       text: UserProfileService.nameNotifier.value,
     );
     final titleController = TextEditingController(
-      text: UserProfileService.titleNotifier.value.replaceAll(
-        'Intelligence Level: ',
-        '',
+      text: UserProfileService.displayTitle(
+        UserProfileService.titleNotifier.value,
       ),
     );
     String selectedAvatar = UserProfileService.avatarNotifier.value;
@@ -96,7 +95,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   'Choose Avatar:',
                   style: TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 12,
+                    fontSize: 13,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -173,9 +172,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 final newTitle = titleController.text.trim();
                 await UserProfileService.updateProfile(
                   name: newName.isNotEmpty ? newName : null,
-                  title: newTitle.isNotEmpty
-                      ? 'Intelligence Level: $newTitle'
-                      : null,
+                  title: newTitle.isNotEmpty ? newTitle : null,
                   avatarUrl: selectedAvatar,
                 );
                 if (ctx.mounted) Navigator.pop(ctx);
@@ -245,7 +242,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: const Text(
               'Turn on',
               style: TextStyle(
-                color: Colors.black,
+                color: AppColors.onPrimary,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -274,7 +271,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Secure Sign Out?'),
+        title: const Text('Sign out?'),
         content: const Text(
           'You will be returned to the sign-in screen. Your saved data stays on this device.',
           style: TextStyle(color: AppColors.textSecondary),
@@ -339,7 +336,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             SizedBox(height: 10),
             Text(
               'Features & Integrations:',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
             ),
             SizedBox(height: 4),
             Text(
@@ -347,7 +344,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               '- Static APK Analysis (Androguard & YARA)\n'
               '- VirusTotal & Safe Browsing threat intel APIs\n'
               '- SQLite local database with zero dummy records',
-              style: TextStyle(fontSize: 12, height: 1.5),
+              style: TextStyle(fontSize: 13, height: 1.5),
             ),
           ],
         ),
@@ -358,7 +355,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: const Text(
               'Close',
               style: TextStyle(
-                color: Colors.black,
+                color: AppColors.onPrimary,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -413,7 +410,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _buildSettingItem(
                   Icons.history,
                   'Scan History',
-                  '${_stats?.totalScans ?? 0} record(s) in local SQLite database',
+                  '${_stats?.totalScans ?? 0} saved on this phone',
                   hasSwitch: false,
                   onTap: () => Navigator.push(
                     context,
@@ -516,8 +513,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 _buildSettingItem(
                   Icons.logout,
-                  'Secure Sign Out',
-                  'Return to authentication screen',
+                  'Sign out',
+                  'You can sign back in at any time',
                   hasSwitch: false,
                   isDestructive: true,
                   onTap: _showSignOutDialog,
@@ -544,7 +541,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   backgroundColor: AppColors.surfaceLight,
                   // foregroundImage covers the icon once it loads, and the
                   // icon stays if it can't (offline, blocked host).
-                  foregroundImage: NetworkImage(avatar),
+                  foregroundImage: avatar.isEmpty ? null : NetworkImage(avatar),
                   child: const Icon(
                     Icons.person_rounded,
                     size: 44,
@@ -564,7 +561,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   child: const Icon(
                     Icons.edit_rounded,
-                    color: Colors.black,
+                    color: AppColors.onPrimary,
                     size: 13,
                   ),
                 ),
@@ -581,11 +578,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ValueListenableBuilder<String>(
           valueListenable: UserProfileService.titleNotifier,
           builder: (ctx, title, _) => Text(
-            title,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 13,
-            ),
+            UserProfileService.displayTitle(title),
+            style: AppText.bodyMuted,
           ),
         ),
       ],
@@ -602,9 +596,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(width: 12),
         Expanded(
           child: _buildSecurityCard(
-            'Encryption',
-            'AES-256',
-            Icons.lock_outline_rounded,
+            'Scams caught',
+            '${(_stats?.scamCount ?? 0) + (_stats?.suspiciousCount ?? 0)}',
+            Icons.gpp_maybe_outlined,
           ),
         ),
       ],
@@ -619,13 +613,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.surfaceLight),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: AppColors.textSecondary, size: 20),
+          Icon(icon, color: AppColors.textSecondary, size: 22),
           const SizedBox(height: AppSpacing.md),
-          Text(value, style: AppText.title),
+          Text(value, style: AppText.display),
           const SizedBox(height: 2),
           Text(label, style: AppText.secondary),
         ],
@@ -768,7 +763,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               statusText,
                               style: TextStyle(
                                 color: statusColor,
-                                fontSize: 10,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),

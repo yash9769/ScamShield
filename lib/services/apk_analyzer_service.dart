@@ -27,6 +27,15 @@ class ApkAnalysisResult {
   });
 }
 
+/// A file the scanner cannot analyse, with a message to show the person as is.
+class ApkScanException implements Exception {
+  final String message;
+  const ApkScanException(this.message);
+
+  @override
+  String toString() => message;
+}
+
 class ApkAnalyzerService {
   /// Runs the heavy analysis in an isolate to avoid blocking the UI.
   static Future<ApkAnalysisResult> analyzeApk(String filePath) async {
@@ -43,17 +52,24 @@ class ApkAnalyzerService {
     final sha256Hash = sha256.convert(bytes).toString();
 
     // 2. Decode Zip (with error handling for corrupt/password zips)
+    if (bytes.isEmpty) {
+      throw const ApkScanException('This file is empty.');
+    }
     Archive archive;
     try {
       archive = ZipDecoder().decodeBytes(bytes);
     } catch (e) {
-      throw Exception(
-        'Invalid or corrupted APK file. Could not read ZIP archive. Ensure it is a valid APK and not password-protected.',
+      throw const ApkScanException(
+        'This file is not a valid APK. It may be damaged or only renamed to .apk.',
       );
     }
 
-    if (archive.isEmpty) {
-      throw Exception('The APK is empty.');
+    // Every Android app has a manifest. Without one this is some other file
+    // renamed to .apk, and scoring it would report a made-up risk.
+    if (!archive.any((f) => f.isFile && f.name == 'AndroidManifest.xml')) {
+      throw const ApkScanException(
+        'This file is not an Android app. It may be damaged or only renamed to .apk.',
+      );
     }
 
     final permissions = <String>{};
@@ -93,7 +109,14 @@ class ApkAnalyzerService {
       if (file.name == 'AndroidManifest.xml') {
         try {
           final manifestBytes = file.content as List<int>;
-          final manifestStrings = _extractPrintableStrings(manifestBytes);
+          // A built app's manifest is binary XML with UTF-16 text; read it
+          // as such, so one string's length bytes are not glued onto the
+          // next permission name ("WAKE_LOCKG"). A plain-text manifest falls
+          // back to the byte scan.
+          var manifestStrings = _extractUtf16Strings(manifestBytes);
+          if (!manifestStrings.any((s) => s.contains('android.permission.'))) {
+            manifestStrings = _extractPrintableStrings(manifestBytes);
+          }
 
           for (final s in manifestStrings) {
             // Permissions
@@ -225,6 +248,29 @@ class ApkAnalyzerService {
   }
 
   /// Extracts printable ASCII strings (length >= 5) from a raw byte buffer.
+  /// Strings in UTF-16LE text, as stored in a binary AndroidManifest.xml:
+  /// each character is an ASCII byte then a zero byte, and two zero bytes end
+  /// a string.
+  static List<String> _extractUtf16Strings(List<int> bytes) {
+    final strings = <String>[];
+    final buffer = StringBuffer();
+    void flush() {
+      if (buffer.length >= 5) strings.add(buffer.toString());
+      buffer.clear();
+    }
+
+    for (var i = 0; i + 1 < bytes.length; i += 2) {
+      final lo = bytes[i];
+      if (bytes[i + 1] == 0 && lo >= 32 && lo <= 126) {
+        buffer.writeCharCode(lo);
+      } else {
+        flush();
+      }
+    }
+    flush();
+    return strings;
+  }
+
   static List<String> _extractPrintableStrings(List<int> bytes) {
     final strings = <String>[];
     final buffer = StringBuffer();

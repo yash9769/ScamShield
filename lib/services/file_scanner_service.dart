@@ -137,7 +137,9 @@ class FileScannerService {
       debugPrint('File scan failed: $e');
       return FileScanResult.failure(
         source: ScanSource.file,
-        message: 'the file could not be read. Check permissions and try again.',
+        message: e is ApkScanException
+            ? e.message
+            : 'the file could not be read. Check permissions and try again.',
       );
     }
 

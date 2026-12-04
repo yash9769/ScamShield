@@ -58,7 +58,7 @@ class _ScanNowBottomSheetState extends State<ScanNowBottomSheet> {
                   ? 'Clipboard is empty.'
                   : 'No file selected or permission denied.',
             ),
-            backgroundColor: AppColors.surface,
+            backgroundColor: AppColors.textPrimary,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -144,7 +144,7 @@ class _ScanNowBottomSheetState extends State<ScanNowBottomSheet> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white24,
+                  color: AppColors.surfaceLight,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -231,9 +231,9 @@ class _ScanNowBottomSheetState extends State<ScanNowBottomSheet> {
                   child: _buildOption(
                     icon: Icons.android_rounded,
                     color: AppColors.primary,
-                    title: 'Scan APK / App',
+                    title: 'An app (.apk file)',
                     subtitle:
-                        'Deep static analysis of an Android .apk — permissions, secrets, YARA & OSINT',
+                        'Before you install it: what it could do on your phone, and known malware',
                     onTap: _openApkScanner,
                   ),
                 ),
@@ -289,7 +289,7 @@ class _ScanNowBottomSheetState extends State<ScanNowBottomSheet> {
                     subtitle,
                     style: const TextStyle(
                       color: AppColors.textSecondary,
-                      fontSize: 12,
+                      fontSize: 13,
                     ),
                   ),
                 ],
@@ -312,15 +312,15 @@ class _ScanNowBottomSheetState extends State<ScanNowBottomSheet> {
       case ScamClassification.scam:
         color = AppColors.danger;
         icon = Icons.warning_rounded;
-        label = 'SCAM DETECTED';
+        label = 'Scam detected';
       case ScamClassification.suspicious:
         color = AppColors.warning;
         icon = Icons.help_outline_rounded;
-        label = 'SUSPICIOUS';
+        label = 'Be careful';
       case ScamClassification.safe:
         color = AppColors.success;
         icon = Icons.check_circle_rounded;
-        label = 'LOOKS SAFE';
+        label = 'Looks safe';
     }
 
     return Container(
@@ -353,7 +353,7 @@ class _ScanNowBottomSheetState extends State<ScanNowBottomSheet> {
                       result.fileName,
                       style: const TextStyle(
                         color: AppColors.textSecondary,
-                        fontSize: 11,
+                        fontSize: 13,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -411,7 +411,7 @@ class _ScanNowBottomSheetState extends State<ScanNowBottomSheet> {
                 Text(
                   '${result.apkAnalysis!.permissions.length} Permissions | ${result.apkAnalysis!.urls.length} Endpoints',
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     color: AppColors.textSecondary,
                   ),
                 ),

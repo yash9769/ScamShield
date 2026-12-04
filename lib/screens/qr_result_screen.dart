@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/osint_service.dart';
 import '../services/qr_content.dart';
 import '../theme.dart';
+import '../widgets/ui_kit.dart';
 
 /// What the person chose to do with the code.
 enum QrAction { analyze, close }
@@ -140,7 +141,21 @@ class _QrResultScreenState extends State<QrResultScreen> {
       );
       if (go != true) return;
     }
-    await launchUrl(target, mode: LaunchMode.externalApplication);
+    var opened = false;
+    try {
+      opened = await launchUrl(target, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      debugPrint('Could not open $target: $e');
+    }
+    if (!opened && mounted) {
+      // A upi:// code on a phone with no UPI app, for example.
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No app on this phone can open this.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   @override
@@ -149,57 +164,75 @@ class _QrResultScreenState extends State<QrResultScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('What this QR code holds')),
       body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.screen),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.screen,
+          AppSpacing.sm,
+          AppSpacing.screen,
+          AppSpacing.xxxl,
+        ),
         children: [
+          // A link with danger signs gets the same verdict panel as a scanned
+          // message: the answer first, the evidence underneath.
+          if (c.hasDanger) ...[
+            const VerdictPanel(
+              'scam',
+              headline: 'Do not open this link',
+              advice:
+                  'It has the signs of a fake website. Nothing has been opened '
+                  'yet, and you can close this screen safely.',
+            ),
+            const SizedBox(height: AppSpacing.xxl),
+          ] else if (c.warnings.any((w) => w.level == QrWarningLevel.caution)) ...[
+            const VerdictPanel(
+              'suspicious',
+              headline: 'Be careful with this',
+              advice:
+                  'Something about it is unusual. Read the notes below before '
+                  'you open or pay anything.',
+            ),
+            const SizedBox(height: AppSpacing.xxl),
+          ],
           Row(
             children: [
-              Icon(
-                c.hasDanger ? Icons.dangerous_outlined : Icons.qr_code_2,
-                color: c.hasDanger ? AppColors.danger : AppColors.primary,
-                size: 28,
+              const Icon(
+                Icons.qr_code_2,
+                color: AppColors.textSecondary,
+                size: 24,
               ),
-              const SizedBox(width: 10),
-              Text(
-                c.title,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(child: Text(c.title, style: AppText.heading)),
             ],
           ),
-          const SizedBox(height: 4),
-          const Text(
-            'Nothing has been opened yet.',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
-          ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.xs),
+          Text('Nothing has been opened yet.', style: AppText.secondary),
+          const SizedBox(height: AppSpacing.lg),
           for (final f in c.fields)
             Container(
               width: double.infinity,
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(12),
+              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(color: AppColors.surfaceLight),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    f.key.toUpperCase(),
+                    f.key,
                     style: const TextStyle(
-                      fontSize: 10,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                       color: AppColors.textSecondary,
-                      letterSpacing: 0.6,
+                      letterSpacing: 0,
                     ),
                   ),
                   const SizedBox(height: 4),
                   SelectableText(
                     f.value,
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: 16,
                       height: 1.35,
                       fontWeight: f.key == 'Website owner'
                           ? FontWeight.w700
@@ -217,18 +250,16 @@ class _QrResultScreenState extends State<QrResultScreen> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      _levelIcon(w.level),
-                      size: 18,
-                      color: _levelColor(w.level),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        w.message,
-                        style: const TextStyle(fontSize: 13, height: 1.4),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(
+                        _levelIcon(w.level),
+                        size: 20,
+                        color: _levelColor(w.level),
                       ),
                     ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(child: Text(w.message, style: AppText.body)),
                   ],
                 ),
               ),
@@ -248,12 +279,12 @@ class _QrResultScreenState extends State<QrResultScreen> {
           if (c.isLink) ...[
             const SizedBox(height: 8),
             const Text(
-              'GO FURTHER',
+              'Go further',
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 13,
                 fontWeight: FontWeight.bold,
                 color: AppColors.textSecondary,
-                letterSpacing: 0.6,
+                letterSpacing: 0,
               ),
             ),
             const SizedBox(height: 8),
@@ -274,7 +305,7 @@ class _QrResultScreenState extends State<QrResultScreen> {
                 'This contacts the site (without opening it) to follow redirects.',
                 style: TextStyle(
                   color: AppColors.textSecondary,
-                  fontSize: 11.5,
+                  fontSize: 13,
                 ),
               ),
             ),
@@ -294,7 +325,7 @@ class _QrResultScreenState extends State<QrResultScreen> {
                           ? 'No redirects. It opens this address directly.'
                           : 'Ends up at (${_hops!.length - 1} redirect${_hops!.length == 2 ? '' : 's'}):',
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -304,7 +335,7 @@ class _QrResultScreenState extends State<QrResultScreen> {
                         child: SelectableText(
                           '${i == 0 ? 'Start' : '→'}  ${_hops![i]}',
                           style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 13,
                             fontWeight: i == _hops!.length - 1
                                 ? FontWeight.w700
                                 : FontWeight.w400,
@@ -332,7 +363,7 @@ class _QrResultScreenState extends State<QrResultScreen> {
                   _traceError!,
                   style: const TextStyle(
                     color: AppColors.warning,
-                    fontSize: 12.5,
+                    fontSize: 13,
                   ),
                 ),
               ),
@@ -372,7 +403,7 @@ class _QrResultScreenState extends State<QrResultScreen> {
                       Expanded(
                         child: Text(
                           '${r.provider}: ${r.available ? r.details : 'unavailable right now (check Profile > Server address)'}',
-                          style: const TextStyle(fontSize: 12.5, height: 1.4),
+                          style: const TextStyle(fontSize: 13, height: 1.4),
                         ),
                       ),
                     ],
@@ -380,23 +411,21 @@ class _QrResultScreenState extends State<QrResultScreen> {
                 ),
           ],
           const SizedBox(height: 20),
-          if (c.isLink)
+          // On a dangerous link, opening it is not offered as the main
+          // action: it moves to the bottom as a plain text button, and still
+          // asks for confirmation.
+          if (c.isLink && !c.hasDanger) ...[
             ElevatedButton.icon(
               onPressed: _open,
-              icon: const Icon(Icons.open_in_new, size: 18),
+              icon: const Icon(Icons.open_in_new, size: 20),
               label: Text(
                 _hops != null && _hops!.length > 1
                     ? 'Open final site'
                     : 'Open link',
               ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: c.hasDanger
-                    ? AppColors.surfaceLight
-                    : AppColors.primary,
-                foregroundColor: c.hasDanger ? AppColors.danger : Colors.black,
-              ),
             ),
-          const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
+          ],
           OutlinedButton.icon(
             onPressed: () => Navigator.pop(context, QrAction.analyze),
             icon: const Icon(Icons.search, size: 18),
@@ -413,9 +442,16 @@ class _QrResultScreenState extends State<QrResultScreen> {
                 ),
               );
             },
-            icon: const Icon(Icons.copy, size: 16),
+            icon: const Icon(Icons.copy, size: 20),
             label: const Text('Copy contents'),
           ),
+          if (c.isLink && c.hasDanger)
+            TextButton.icon(
+              onPressed: _open,
+              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+              icon: const Icon(Icons.open_in_new, size: 20),
+              label: const Text('Open it anyway'),
+            ),
         ],
       ),
     );

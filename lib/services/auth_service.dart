@@ -18,9 +18,9 @@
 
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'cloud_account_service.dart';
@@ -228,8 +228,18 @@ class AuthService {
     return AuthResult.success;
   }
 
-  static Future<bool> isLoggedIn() async =>
-      (await _storage.read(key: _sessionKey)) == 'active';
+  /// Read at startup, before the app is shown. Encrypted storage can fail to
+  /// decrypt (for example after Android restores app data onto a reinstall
+  /// whose keys are new); treating that as signed out shows the login screen
+  /// instead of the startup error page.
+  static Future<bool> isLoggedIn() async {
+    try {
+      return (await _storage.read(key: _sessionKey)) == 'active';
+    } catch (e) {
+      debugPrint('AuthService.isLoggedIn: session unreadable ($e)');
+      return false;
+    }
+  }
 
   /// Ends the session. For a Google account the Google session is dropped too —
   /// otherwise "log out" would leave the provider signed in and the next

@@ -40,7 +40,7 @@ class _LoginScreenState extends State<LoginScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: isError ? AppColors.danger : AppColors.surfaceLight,
+        backgroundColor: isError ? AppColors.danger : AppColors.textPrimary,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
@@ -173,7 +173,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       'Sign in to keep your scans, vault and\nbreach alerts in one place.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 13.5,
+                        fontSize: 14,
                         color: AppColors.textSecondary,
                         height: 1.45,
                       ),
@@ -205,7 +205,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         'Continue without an account',
                         style: TextStyle(
                           color: AppColors.textSecondary,
-                          fontSize: 13,
+                          fontSize: 16,
                         ),
                       ),
                     ),
@@ -224,7 +224,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           "Don't have an account?",
                           style: TextStyle(
                             color: AppColors.textSecondary,
-                            fontSize: 13,
+                            fontSize: 16,
                           ),
                         ),
                         TextButton(
@@ -241,7 +241,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             style: TextStyle(
                               color: AppColors.primary,
                               fontWeight: FontWeight.w600,
-                              fontSize: 13,
+                              fontSize: 16,
                             ),
                           ),
                         ),
@@ -286,7 +286,7 @@ class _LoginScreenState extends State<LoginScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
           color: AppColors.surfaceLight.withValues(alpha: 0.5),
         ),
@@ -300,7 +300,7 @@ class _LoginScreenState extends State<LoginScreen> {
             autofillHints: const [AutofillHints.email],
             enabled: !busy,
             onSubmitted: (_) => _passwordFocus.requestFocus(),
-            style: const TextStyle(color: Colors.white, fontSize: 14.5),
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
             decoration: const InputDecoration(
               labelText: 'Email',
               prefixIcon: Icon(
@@ -319,7 +319,7 @@ class _LoginScreenState extends State<LoginScreen> {
             autofillHints: const [AutofillHints.password],
             enabled: !busy,
             onSubmitted: (_) => _login(),
-            style: const TextStyle(color: Colors.white, fontSize: 14.5),
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
             decoration: InputDecoration(
               labelText: 'Password',
               prefixIcon: const Icon(
@@ -349,7 +349,7 @@ class _LoginScreenState extends State<LoginScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
               ),
               child: _isLoading
@@ -358,14 +358,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.4,
-                        color: Colors.black,
+                        color: AppColors.onPrimary,
                       ),
                     )
                   : const Text(
                       'Sign in',
                       style: TextStyle(
-                        color: Colors.black,
-                        fontSize: 15.5,
+                        color: AppColors.onPrimary,
+                        fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

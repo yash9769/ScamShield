@@ -150,14 +150,14 @@ class _ConsentScreenState extends State<ConsentScreen> {
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.black,
+                            color: AppColors.onPrimary,
                           ),
                         )
                       : Text(
                           'I Agree & Continue',
                           style: TextStyle(
                             color: _agreed
-                                ? Colors.black
+                                ? AppColors.onPrimary
                                 : AppColors.textSecondary,
                             fontWeight: FontWeight.bold,
                             fontSize: 15,

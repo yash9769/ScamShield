@@ -166,7 +166,7 @@ class _BreachScreenState extends State<BreachScreen>
       SnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.surfaceLight,
+        backgroundColor: AppColors.textPrimary,
       ),
     );
   }
@@ -211,7 +211,7 @@ class _BreachScreenState extends State<BreachScreen>
                       : 'A breach check only reflects today. Watch it and we\'ll re-check on app open.',
                   style: const TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 11,
+                    fontSize: 13,
                     height: 1.3,
                   ),
                 ),
@@ -299,7 +299,7 @@ class _BreachScreenState extends State<BreachScreen>
                 child: const Text(
                   'Retry Feed',
                   style: TextStyle(
-                    color: Colors.black,
+                    color: AppColors.onPrimary,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -363,7 +363,7 @@ class _BreachScreenState extends State<BreachScreen>
                     'Live feed of verified security breaches and leaked databases.',
                     style: TextStyle(
                       color: AppColors.textSecondary,
-                      fontSize: 12,
+                      fontSize: 13,
                     ),
                   ),
                 ],
@@ -458,14 +458,14 @@ class _BreachScreenState extends State<BreachScreen>
                       breach.domain,
                       style: const TextStyle(
                         color: AppColors.textSecondary,
-                        fontSize: 12,
+                        fontSize: 13,
                       ),
                     ),
                     Text(
                       'Breach date: ${_formatBreachDate(breach.breachDate)}',
                       style: const TextStyle(
                         color: AppColors.textSecondary,
-                        fontSize: 11,
+                        fontSize: 13,
                       ),
                     ),
                   ],
@@ -491,7 +491,7 @@ class _BreachScreenState extends State<BreachScreen>
                             ? AppColors.danger
                             : AppColors.warning,
                         fontWeight: FontWeight.bold,
-                        fontSize: 10,
+                        fontSize: 13,
                       ),
                     ),
                   ),
@@ -500,7 +500,7 @@ class _BreachScreenState extends State<BreachScreen>
                     '${(breach.pwnCount / 1000).toStringAsFixed(0)}K leaked',
                     style: const TextStyle(
                       color: AppColors.textSecondary,
-                      fontSize: 10,
+                      fontSize: 13,
                     ),
                   ),
                 ],
@@ -513,7 +513,7 @@ class _BreachScreenState extends State<BreachScreen>
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               color: AppColors.textSecondary,
               height: 1.4,
             ),
@@ -533,7 +533,7 @@ class _BreachScreenState extends State<BreachScreen>
                     'Unverified report',
                     style: TextStyle(
                       color: AppColors.warning,
-                      fontSize: 11,
+                      fontSize: 13,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -570,7 +570,7 @@ class _BreachScreenState extends State<BreachScreen>
                   const Text(
                     'Check an email address',
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                       color: AppColors.textSecondary,
                       letterSpacing: 0,
@@ -598,7 +598,7 @@ class _BreachScreenState extends State<BreachScreen>
                       _emailError,
                       style: const TextStyle(
                         color: AppColors.danger,
-                        fontSize: 12,
+                        fontSize: 13,
                       ),
                     ),
                   ],
@@ -614,10 +614,10 @@ class _BreachScreenState extends State<BreachScreen>
                               height: 18,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Colors.black,
+                                color: AppColors.onPrimary,
                               ),
                             )
-                          : const Icon(Icons.search, color: Colors.black),
+                          : const Icon(Icons.search, color: AppColors.onPrimary),
                       label: Text(
                         _isCheckingEmail ? 'Checking…' : 'Check email',
                       ),
@@ -760,7 +760,7 @@ class _BreachScreenState extends State<BreachScreen>
             ),
             child: const Icon(
               Icons.admin_panel_settings_rounded,
-              color: Colors.white,
+              color: AppColors.textPrimary,
               size: 28,
             ),
           ),
@@ -780,7 +780,7 @@ class _BreachScreenState extends State<BreachScreen>
             child: _buildRecommendationCard(
               Icons.shield_rounded,
               AppColors.warning,
-              'HIGH PRIORITY',
+              'High priority',
               'Enable Two-Factor Authentication',
               'Add 2FA on all supported accounts using an authenticator app like Google Authenticator or Authy.',
             ),
@@ -792,7 +792,7 @@ class _BreachScreenState extends State<BreachScreen>
             child: _buildRecommendationCard(
               Icons.phone_in_talk_rounded,
               AppColors.primary,
-              'RECOMMENDED',
+              'Recommended',
               'Watch for Phishing Calls & SMS',
               'Be cautious of unexpected calls or texts asking for personal information.',
             ),
@@ -804,7 +804,7 @@ class _BreachScreenState extends State<BreachScreen>
             child: _buildRecommendationCard(
               Icons.mark_email_unread_rounded,
               AppColors.primary,
-              'RECOMMENDED',
+              'Recommended',
               'Beware of Scam Mail',
               'Be skeptical of unexpected correspondence requesting personal details.',
             ),
@@ -816,7 +816,7 @@ class _BreachScreenState extends State<BreachScreen>
             child: _buildRecommendationCard(
               Icons.visibility_rounded,
               AppColors.primary,
-              'RECOMMENDED',
+              'Recommended',
               'Monitor Your Accounts',
               'Set up login alerts and review account activity regularly for suspicious access.',
             ),
@@ -865,9 +865,9 @@ class _BreachScreenState extends State<BreachScreen>
                   badge,
                   style: TextStyle(
                     color: accent,
-                    fontSize: 9,
+                    fontSize: 13,
                     fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
+                    letterSpacing: 0,
                   ),
                 ),
               ),
@@ -886,7 +886,7 @@ class _BreachScreenState extends State<BreachScreen>
           Text(
             description,
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               color: AppColors.textSecondary,
               height: 1.4,
             ),
@@ -944,18 +944,18 @@ class _BreachScreenState extends State<BreachScreen>
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: AppColors.textSecondary,
-                fontSize: 12,
+                fontSize: 13,
                 height: 1.4,
               ),
             ),
             const SizedBox(height: 14),
             ElevatedButton.icon(
               onPressed: _checkEmail,
-              icon: const Icon(Icons.refresh, size: 16, color: Colors.black),
+              icon: const Icon(Icons.refresh, size: 16, color: AppColors.onPrimary),
               label: const Text(
-                'RETRY CHECK',
+                'Check again',
                 style: TextStyle(
-                  color: Colors.black,
+                  color: AppColors.onPrimary,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -988,7 +988,7 @@ class _BreachScreenState extends State<BreachScreen>
                 ),
                 SizedBox(width: 10),
                 Text(
-                  'SAFE / NO KNOWN EXPOSURE',
+                  'Not found in any known breach',
                   style: TextStyle(
                     color: AppColors.success,
                     fontWeight: FontWeight.bold,
@@ -1011,7 +1011,7 @@ class _BreachScreenState extends State<BreachScreen>
               'Last checked: ${_formatCheckedAt(_emailResult?.checkedAt)}',
               style: const TextStyle(
                 color: AppColors.textSecondary,
-                fontSize: 11,
+                fontSize: 13,
               ),
             ),
             const SizedBox(height: 8),
@@ -1021,7 +1021,7 @@ class _BreachScreenState extends State<BreachScreen>
               'Disclaimer: "No known exposure" indicates the email was not found in database leaks indexed by our database. This does not guarantee that your account has never been compromised in private or unindexed incidents.',
               style: TextStyle(
                 color: AppColors.textSecondary,
-                fontSize: 10,
+                fontSize: 13,
                 fontStyle: FontStyle.italic,
                 height: 1.4,
               ),
@@ -1083,7 +1083,7 @@ class _BreachScreenState extends State<BreachScreen>
           Text(
             'Breaches found for $_checkedEmail',
             style: const TextStyle(
-              fontSize: 11,
+              fontSize: 13,
               fontWeight: FontWeight.bold,
               color: AppColors.textSecondary,
               letterSpacing: 0,
@@ -1151,7 +1151,7 @@ class _BreachScreenState extends State<BreachScreen>
                       breach.domain,
                       style: const TextStyle(
                         color: AppColors.textSecondary,
-                        fontSize: 12,
+                        fontSize: 13,
                       ),
                     ),
                   ],
@@ -1168,7 +1168,7 @@ class _BreachScreenState extends State<BreachScreen>
                   style: const TextStyle(
                     color: AppColors.danger,
                     fontWeight: FontWeight.bold,
-                    fontSize: 10,
+                    fontSize: 13,
                   ),
                 ),
               ),
@@ -1178,10 +1178,10 @@ class _BreachScreenState extends State<BreachScreen>
           const Text(
             'Exposed Information:',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 13,
               fontWeight: FontWeight.bold,
               color: AppColors.textSecondary,
-              letterSpacing: 0.5,
+              letterSpacing: 0,
             ),
           ),
           const SizedBox(height: 6),
@@ -1202,7 +1202,7 @@ class _BreachScreenState extends State<BreachScreen>
                     child: Text(
                       dc,
                       style: const TextStyle(
-                        fontSize: 10,
+                        fontSize: 13,
                         color: AppColors.textPrimary,
                       ),
                     ),

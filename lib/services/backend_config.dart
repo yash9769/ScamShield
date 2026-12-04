@@ -179,7 +179,13 @@ class BackendConfig {
     'abuseipdb': 'AbuseIPDB',
     'androguard': 'APK analysis (androguard)',
     'yara': 'YARA malware rules',
-    'gemini_available': 'AI analysis (Gemini)',
+    'gemini_available': 'AI analysis',
+    // Each free AI provider the server can ask, in the order it asks them.
+    // Only shown when the server's /selftest reports them.
+    'ai_groq': 'AI: Groq',
+    'ai_nvidia': 'AI: NVIDIA',
+    'ai_cerebras': 'AI: Cerebras',
+    'ai_gemini': 'AI: Gemini',
   };
 
   /// Asks the server at [url] (default: the current address) who it is. The

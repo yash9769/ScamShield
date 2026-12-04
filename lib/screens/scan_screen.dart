@@ -118,10 +118,7 @@ class _ScanScreenState extends State<ScanScreen>
   /// there was no way to attach the actual voice note or screenshot, although
   /// the analysis code behind them existed.
   Future<void> _pickVoiceNote() async {
-    final picked = await FilePicker.platform.pickFiles(
-      type: FileType.audio,
-      allowMultiple: false,
-    );
+    final picked = await _pickFile(FileType.audio, 'audio files');
     final file = picked?.files.single;
     if (file == null || file.path == null) return;
     if (file.size > _maxAudioBytes) {
@@ -132,6 +129,26 @@ class _ScanScreenState extends State<ScanScreen>
       return;
     }
     await _analyzeAttachment(File(file.path!), isVoice: true, name: file.name);
+  }
+
+  /// The system file picker throws on a phone when storage permission is
+  /// refused or a picker is already open (a double tap). Without this the tap
+  /// would do nothing at all, with no explanation.
+  Future<FilePickerResult?> _pickFile(FileType type, String what) async {
+    try {
+      return await FilePicker.platform.pickFiles(
+        type: type,
+        allowMultiple: false,
+      );
+    } catch (e) {
+      debugPrint('File picker failed: $e');
+      _showSnackBar(
+        'Could not open your $what. Allow file access for ScamShield in '
+        'Settings and try again.',
+        isError: true,
+      );
+      return null;
+    }
   }
 
   Future<void> _pickImage(ImageSource from) async {
@@ -164,10 +181,7 @@ class _ScanScreenState extends State<ScanScreen>
   }
 
   Future<void> _pickImageFile() async {
-    final picked = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      allowMultiple: false,
-    );
+    final picked = await _pickFile(FileType.image, 'images');
     final file = picked?.files.single;
     if (file == null || file.path == null) return;
     if (file.size > _maxImageBytes) {
@@ -201,8 +215,8 @@ class _ScanScreenState extends State<ScanScreen>
     // history as if it had been checked.
     final failed =
         result.reasons.isNotEmpty &&
-        (result.reasons.first.label == 'Voice Note Scan Failed' ||
-            result.reasons.first.label == 'Image Scan Failed' ||
+        (result.reasons.first.label == ApiService.voiceFailedLabel ||
+            result.reasons.first.label == ApiService.imageFailedLabel ||
             result.reasons.first.label == 'Analysis Unavailable');
     if (!failed) {
       try {
@@ -231,9 +245,13 @@ class _ScanScreenState extends State<ScanScreen>
         _feedbackGiven = null;
       });
       if (failed) {
+        final what = isVoice ? 'voice note' : 'image';
+        final why = result.reasons.first.description;
         _showSnackBar(
-          'Could not analyse the ${isVoice ? 'voice note' : 'image'}. It needs the '
-          'ScamShield server: set it up in Profile > Server address.',
+          why == ApiService.uploadUnreachable
+              ? 'Could not analyse the $what. It needs the ScamShield server: '
+                    'check Profile > Server address.'
+              : 'Could not analyse the $what. $why',
           isError: true,
         );
       }
@@ -466,7 +484,7 @@ class _ScanScreenState extends State<ScanScreen>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: isError ? AppColors.danger : AppColors.surface,
+        backgroundColor: isError ? AppColors.danger : AppColors.textPrimary,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
@@ -477,58 +495,64 @@ class _ScanScreenState extends State<ScanScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          LocalizationService.tr('scan_title'),
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
-        ),
+        title: Text(LocalizationService.tr('scan_title')),
         centerTitle: false,
         actions: [
           if (_result != null || _controller.text.isNotEmpty)
             TextButton.icon(
               onPressed: _clearAll,
-              icon: const Icon(
-                Icons.refresh,
-                color: AppColors.primary,
-                size: 16,
-              ),
-              label: Text(
-                LocalizationService.tr('scan_clear'),
-                style: const TextStyle(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
+              icon: const Icon(Icons.refresh, size: 20),
+              label: Text(LocalizationService.tr('scan_clear')),
             ),
           const SizedBox(width: 8),
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.screen,
+          AppSpacing.sm,
+          AppSpacing.screen,
+          AppSpacing.xxxl,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Reveal(delay: Reveal.step(0), child: _buildTabHeader()),
-            const SizedBox(height: 16),
-            Reveal(delay: Reveal.step(1), child: _buildInputField()),
-            const SizedBox(height: 16),
-            Reveal(delay: Reveal.step(2), child: _buildActionButton()),
-            const SizedBox(height: 20),
-            if (_isAnalyzing) _buildAnalyzingWidget(),
-            if (_result != null && !_isAnalyzing)
-              Reveal(child: _buildResultCard()),
-            if (_result != null && !_isAnalyzing && _analyzedText != null) ...[
-              const SizedBox(height: 12),
-              Reveal(child: _buildFeedbackSection()),
-            ],
-            if (_result != null && !_isAnalyzing && _reportableUrl != null) ...[
-              const SizedBox(height: 12),
-              Reveal(child: _buildCommunitySection()),
-            ],
-            if (_result == null && !_isAnalyzing) ...[
-              Reveal(delay: Reveal.step(3), child: _buildMoreScans()),
-              const SizedBox(height: 20),
-              Reveal(delay: Reveal.step(4), child: _buildSamplePrompts()),
+            // No entrance animation on the controls: they are the screen, and
+            // making someone wait for them to slide in is motion for its own
+            // sake. Only the result animates, because it is new information.
+            _buildTabHeader(),
+            const SizedBox(height: AppSpacing.lg),
+            if (_activeTab == _appTab) ...[
+              _buildAppPanel(),
+              const SizedBox(height: AppSpacing.xxxl),
+              _buildMoreScans(),
+            ] else ...[
+              _buildInputField(),
+              const SizedBox(height: AppSpacing.lg),
+              _buildActionButton(),
+              const SizedBox(height: AppSpacing.xxl),
+              if (_isAnalyzing) _buildAnalyzingWidget(),
+              if (_result != null && !_isAnalyzing)
+                Reveal(onChange: true, child: _buildResultCard()),
+              if (_result != null &&
+                  !_isAnalyzing &&
+                  _analyzedText != null) ...[
+                const SizedBox(height: AppSpacing.lg),
+                Reveal(onChange: true, child: _buildFeedbackSection()),
+              ],
+              if (_result != null &&
+                  !_isAnalyzing &&
+                  _reportableUrl != null) ...[
+                const SizedBox(height: AppSpacing.lg),
+                Reveal(onChange: true, child: _buildCommunitySection()),
+              ],
+              if (_result == null && !_isAnalyzing) _buildSamplePrompts(),
+              // Stays after a result too: it used to vanish with the first
+              // check, taking the app, QR and email checks with it.
+              if (!_isAnalyzing) ...[
+                const SizedBox(height: AppSpacing.xxxl),
+                _buildMoreScans(),
+              ],
             ],
           ],
         ),
@@ -561,6 +585,9 @@ class _ScanScreenState extends State<ScanScreen>
           Expanded(child: _buildTabButton(1, 'Link', Icons.link_rounded)),
           Expanded(child: _buildTabButton(2, 'Voice', Icons.mic_none_rounded)),
           Expanded(child: _buildTabButton(3, 'Image', Icons.image_outlined)),
+          // Apps sit with the other things people get sent. Behind "More ways
+          // to check" at the foot of the page, people did not find them.
+          Expanded(child: _buildTabButton(4, 'App', Icons.android_rounded)),
         ],
       ),
     );
@@ -574,9 +601,9 @@ class _ScanScreenState extends State<ScanScreen>
       child: AnimatedContainer(
         duration: AppMotion.fast,
         curve: AppMotion.curve,
-        padding: const EdgeInsets.symmetric(vertical: 9),
+        padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: isSel ? AppColors.surfaceLight : Colors.transparent,
+          color: isSel ? AppColors.primaryWash : Colors.transparent,
           borderRadius: BorderRadius.circular(AppRadius.sm),
         ),
         child: Column(
@@ -584,15 +611,15 @@ class _ScanScreenState extends State<ScanScreen>
             Icon(
               icon,
               color: isSel ? AppColors.primary : AppColors.textSecondary,
-              size: 18,
+              size: 22,
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 4),
             Text(
               label,
               style: TextStyle(
-                color: isSel ? AppColors.textPrimary : AppColors.textSecondary,
-                fontWeight: isSel ? FontWeight.w600 : FontWeight.w500,
-                fontSize: 12,
+                color: isSel ? AppColors.primary : AppColors.textSecondary,
+                fontWeight: isSel ? FontWeight.w600 : FontWeight.w400,
+                fontSize: 13,
               ),
             ),
           ],
@@ -681,45 +708,57 @@ class _ScanScreenState extends State<ScanScreen>
             ),
           const Divider(height: 1),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _inputAction(
-                Icons.content_paste_rounded,
-                'Paste',
-                _pasteFromClipboard,
+              // Five actions on the Image tab are wider than a phone, so they
+              // wrap onto a second line instead of overflowing the card.
+              Expanded(
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _inputAction(
+                      Icons.content_paste_rounded,
+                      'Paste',
+                      _pasteFromClipboard,
+                    ),
+                    _inputAction(
+                      Icons.qr_code_scanner_rounded,
+                      'Scan QR',
+                      _scanQrCode,
+                    ),
+                    if (_activeTab == 2)
+                      _inputAction(
+                        Icons.attach_file_rounded,
+                        'Attach voice note',
+                        _pickVoiceNote,
+                      ),
+                    if (_activeTab == 3) ...[
+                      _inputAction(
+                        Icons.photo_library_outlined,
+                        'Gallery',
+                        () => _pickImage(ImageSource.gallery),
+                      ),
+                      _inputAction(
+                        Icons.photo_camera_outlined,
+                        'Camera',
+                        () => _pickImage(ImageSource.camera),
+                      ),
+                      _inputAction(
+                        Icons.folder_open_outlined,
+                        'Files',
+                        _pickImageFile,
+                      ),
+                    ],
+                  ],
+                ),
               ),
-              _inputAction(
-                Icons.qr_code_scanner_rounded,
-                'Scan QR',
-                _scanQrCode,
-              ),
-              if (_activeTab == 2)
-                _inputAction(
-                  Icons.attach_file_rounded,
-                  'Attach voice note',
-                  _pickVoiceNote,
-                ),
-              if (_activeTab == 3) ...[
-                _inputAction(
-                  Icons.photo_library_outlined,
-                  'Gallery',
-                  () => _pickImage(ImageSource.gallery),
-                ),
-                _inputAction(
-                  Icons.photo_camera_outlined,
-                  'Camera',
-                  () => _pickImage(ImageSource.camera),
-                ),
-                _inputAction(
-                  Icons.folder_open_outlined,
-                  'Files',
-                  _pickImageFile,
-                ),
-              ],
-              const Spacer(),
               if (_controller.text.isNotEmpty)
-                Text(
-                  '${_controller.text.trim().length}',
-                  style: AppText.caption,
+                Padding(
+                  padding: const EdgeInsets.only(left: 8, top: 10),
+                  child: Text(
+                    '${_controller.text.trim().length}',
+                    style: AppText.caption,
+                  ),
                 ),
             ],
           ),
@@ -731,12 +770,11 @@ class _ScanScreenState extends State<ScanScreen>
   Widget _inputAction(IconData icon, String label, VoidCallback onTap) {
     return TextButton.icon(
       onPressed: onTap,
-      icon: Icon(icon, size: 16, color: AppColors.primary),
-      label: Text(label, style: const TextStyle(fontSize: 13)),
+      icon: Icon(icon, size: 20, color: AppColors.primary),
+      label: Text(label, style: const TextStyle(fontSize: 15)),
       style: TextButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        minimumSize: const Size(44, 44),
       ),
     );
   }
@@ -807,87 +845,104 @@ class _ScanScreenState extends State<ScanScreen>
   /// describe the same result differently.
   Widget _buildResultCard() {
     final r = _result!;
-    final v = verdictStyleFor(r.classification.name);
+    final key = r.classification.name;
+    final v = verdictStyleFor(key);
+    final english = LocalizationService.language.value == 'en';
 
-    return AppCard(
-      tone: v.color,
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(v.icon, color: v.color, size: 30),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Text(
-                  // Translated, not the enum name upcased: this is the one
-                  // line the user has to understand.
-                  LocalizationService.tr('verdict_${r.classification.name}'),
-                  style: AppText.title.copyWith(color: v.color),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        VerdictPanel(
+          key,
+          // The shared English sentence where we have it, the translated
+          // verdict otherwise: this is the one line that must be understood.
+          headline: english ? null : LocalizationService.tr('verdict_$key'),
+          advice: english
+              ? null
+              : LocalizationService.tr('verdict_${key}_detail'),
+          actions: [
+            if (v.verdict == Verdict.scam)
+              VerdictPanelButton(
+                label: 'Report this scam',
+                icon: Icons.local_police_outlined,
+                verdictColor: v.color,
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CybercrimeScreen(
+                      record: ScanRecord.fromAnalysisResult(
+                        inputText: _analyzedText ?? _controller.text,
+                        result: r,
+                        source: 'Manual',
+                      ),
+                    ),
+                  ),
                 ),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        AppCard(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                english
+                    ? 'Why we think so'
+                    : LocalizationService.tr('scan_summary'),
+                style: AppText.heading,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(r.summary, style: AppText.body),
+              if (r.reasons.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.lg),
+                for (final reason in r.reasons)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Icon(
+                            v.verdict == Verdict.safe
+                                ? Icons.check_rounded
+                                : Icons.error_outline_rounded,
+                            size: 20,
+                            color: v.color,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(reason.label, style: AppText.subheading),
+                              const SizedBox(height: 2),
+                              Text(
+                                reason.description,
+                                style: AppText.secondary,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+              const Divider(height: AppSpacing.xxl),
+              // The score, said in words, and where the answer came from.
+              Text(
+                '${LocalizationService.tr('scan_risk_score')}: '
+                '${r.riskScore} out of 100. '
+                '${r.aiPowered ? 'Checked by ScamShield\'s AI.' : 'Checked on this phone.'}',
+                style: AppText.caption,
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
-          // The instruction. Plain, imperative, and above the detail.
-          Text(v.advice, style: AppText.body),
-          const SizedBox(height: AppSpacing.lg),
-          Container(height: 1, color: AppColors.surfaceLight),
-          const SizedBox(height: AppSpacing.lg),
-          Text(LocalizationService.tr('scan_summary'), style: AppText.label),
-          const SizedBox(height: AppSpacing.xs),
-          Text(r.summary, style: AppText.secondary),
-          if (r.reasons.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.lg),
-            Text(LocalizationService.tr('scan_factors'), style: AppText.label),
-            const SizedBox(height: AppSpacing.sm),
-            ...r.reasons.map(
-              (reason) => Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // A small dot, not a warning triangle per row. Ten
-                    // triangles below a verdict the user has already read
-                    // adds alarm without adding information.
-                    Container(
-                      margin: const EdgeInsets.only(top: 7),
-                      width: 5,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: AppColors.textSecondary,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            reason.label,
-                            style: AppText.body.copyWith(fontSize: 14),
-                          ),
-                          Text(reason.description, style: AppText.secondary),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: AppSpacing.md),
-          // Score and provenance, kept but demoted to a footnote — useful to
-          // the curious, irrelevant to the decision.
-          Text(
-            '${LocalizationService.tr('scan_risk_score')} ${r.riskScore}/100'
-            '${r.aiPowered ? ' · AI-assisted' : ' · on-device check'}',
-            style: AppText.caption,
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -935,7 +990,7 @@ class _ScanScreenState extends State<ScanScreen>
                 : 'Saved on this device. If you lost money or shared details, report it now.',
           ),
           action: SnackBarAction(
-            label: 'REPORT',
+            label: 'Report',
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(
@@ -966,33 +1021,21 @@ class _ScanScreenState extends State<ScanScreen>
     final r = _result!;
     final flagged = r.classification != ScamClassification.safe;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.surfaceLight.withValues(alpha: 0.5),
-        ),
-      ),
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.xl),
       child: _feedbackGiven != null
           ? Row(
               children: [
                 const Icon(
                   Icons.check_circle_outline,
-                  color: AppColors.success,
-                  size: 20,
+                  color: AppColors.primary,
+                  size: 22,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Text(
                     LocalizationService.tr('feedback_thanks'),
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 12,
-                      height: 1.4,
-                    ),
+                    style: AppText.body,
                   ),
                 ),
               ],
@@ -1002,182 +1045,147 @@ class _ScanScreenState extends State<ScanScreen>
               children: [
                 Text(
                   LocalizationService.tr('feedback_prompt'),
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textSecondary,
-                    letterSpacing: 0,
-                  ),
+                  style: AppText.subheading,
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xs),
                 Text(
                   LocalizationService.tr('feedback_privacy'),
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 11,
-                    height: 1.4,
-                  ),
+                  style: AppText.secondary,
                 ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _feedbackButton(
-                        label: LocalizationService.tr('feedback_correct'),
-                        icon: Icons.thumb_up_outlined,
-                        color: AppColors.success,
-                        agreement: VerdictAgreement.correct,
+                const SizedBox(height: AppSpacing.lg),
+                // Stacked, not side by side: the labels are whole phrases,
+                // and at a large font size two half-width buttons cut them off.
+                _feedbackButton(
+                  label: LocalizationService.tr('feedback_correct'),
+                  icon: Icons.thumb_up_outlined,
+                  agreement: VerdictAgreement.correct,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                // The useful wrong answer differs by verdict: on a flagged
+                // message the mistake worth reporting is "this is actually
+                // fine", and on a safe one it is "this was actually a scam".
+                flagged
+                    ? _feedbackButton(
+                        label: LocalizationService.tr('feedback_legit'),
+                        icon: Icons.thumb_down_outlined,
+                        agreement: VerdictAgreement.falsePositive,
+                      )
+                    : _feedbackButton(
+                        label: LocalizationService.tr('feedback_was_scam'),
+                        icon: Icons.thumb_down_outlined,
+                        agreement: VerdictAgreement.missed,
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      // The useful wrong answer differs by verdict: on a
-                      // flagged message the mistake worth reporting is "this
-                      // is actually fine", and on a safe one it is "this was
-                      // actually a scam". Offering both every time just makes
-                      // the user work out which one applies.
-                      child: flagged
-                          ? _feedbackButton(
-                              label: LocalizationService.tr('feedback_legit'),
-                              icon: Icons.verified_outlined,
-                              color: AppColors.warning,
-                              agreement: VerdictAgreement.falsePositive,
-                            )
-                          : _feedbackButton(
-                              label: LocalizationService.tr(
-                                'feedback_was_scam',
-                              ),
-                              icon: Icons.report_gmailerrorred_outlined,
-                              color: AppColors.danger,
-                              agreement: VerdictAgreement.missed,
-                            ),
-                    ),
-                  ],
-                ),
               ],
             ),
     );
   }
 
+  /// Both answers look the same: neither is the "right" one to press, and
+  /// green and red are reserved for verdicts.
   Widget _feedbackButton({
     required String label,
     required IconData icon,
-    required Color color,
     required VerdictAgreement agreement,
   }) {
     return OutlinedButton.icon(
       onPressed: _feedbackSending ? null : () => _submitFeedback(agreement),
-      icon: Icon(icon, size: 16, color: color),
-      label: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-        ),
-        overflow: TextOverflow.ellipsis,
-      ),
-      style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        side: BorderSide(color: color.withValues(alpha: 0.4)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
+      icon: Icon(icon, size: 20),
+      label: Text(label),
+      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
     );
   }
 
   Widget _buildCommunitySection() {
     final reputation = _reputation;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.surfaceLight.withValues(alpha: 0.5),
-        ),
+    final (String text, Color color) = switch (reputation) {
+      null => (
+        'Checking what other people reported...',
+        AppColors.textSecondary,
       ),
+      _ when !reputation.checked => (
+        'Could not reach the community reports right now.',
+        AppColors.textSecondary,
+      ),
+      _ when reputation.reported => (
+        '${reputation.reportCount} people reported this link as a scam'
+            '${reputation.category != null ? " (${reputation.category})" : ""}.',
+        AppColors.danger,
+      ),
+      _ when reputation.reportCount > 0 => (
+        'Reported ${reputation.reportCount} time(s). Not yet enough reports '
+            'to be sure.',
+        AppColors.warning,
+      ),
+      _ => ('Nobody has reported this link yet.', AppColors.textSecondary),
+    };
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.xl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(
-                Icons.groups_outlined,
-                color: AppColors.textSecondary,
-                size: 16,
-              ),
-              SizedBox(width: 8),
-              Text(
-                'Community reports',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textSecondary,
-                  letterSpacing: 0,
-                ),
-              ),
-            ],
+          Text('Community reports', style: AppText.subheading),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            text,
+            style: AppText.body.copyWith(
+              color: color,
+              fontWeight: color == AppColors.textSecondary
+                  ? FontWeight.w400
+                  : FontWeight.w600,
+            ),
           ),
-          const SizedBox(height: 10),
-          if (reputation == null)
-            const Text(
-              'Checking community reports...',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
-            )
-          else if (!reputation.checked)
-            const Text(
-              'Could not reach the community database right now.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
-            )
-          else if (reputation.reported)
-            Text(
-              'Flagged by ${reputation.reportCount} user(s) as a scam${reputation.category != null ? " (${reputation.category})" : ""}.',
-              style: const TextStyle(
-                color: AppColors.danger,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-              ),
-            )
-          else if (reputation.reportCount > 0)
-            Text(
-              'Reported ${reputation.reportCount} time(s) — not yet enough reports to confirm.',
-              style: const TextStyle(color: AppColors.warning, fontSize: 12),
-            )
-          else
-            const Text(
-              'No prior reports for this link.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+          const SizedBox(height: AppSpacing.lg),
+          OutlinedButton.icon(
+            onPressed: (_reportSubmitting || _reportSubmitted)
+                ? null
+                : _reportCurrentUrlAsScam,
+            icon: Icon(
+              _reportSubmitted
+                  ? Icons.check_circle_outline
+                  : Icons.flag_outlined,
+              size: 20,
             ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: (_reportSubmitting || _reportSubmitted)
-                  ? null
-                  : _reportCurrentUrlAsScam,
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: AppColors.danger),
-                padding: const EdgeInsets.symmetric(vertical: 10),
-              ),
-              icon: Icon(
-                _reportSubmitted
-                    ? Icons.check_circle_outline
-                    : Icons.flag_outlined,
-                color: AppColors.danger,
-                size: 16,
-              ),
-              label: Text(
-                _reportSubmitted
-                    ? 'Reported — thank you'
-                    : 'Report this link as a scam',
-                style: const TextStyle(
-                  color: AppColors.danger,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
+            label: Text(
+              _reportSubmitted
+                  ? 'Reported. Thank you.'
+                  : 'Report this link as a scam',
+            ),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static const _appTab = 4;
+
+  /// The App tab: apps are checked on their own screen, which has the full
+  /// report, so this explains what it is for and opens the file picker.
+  Widget _buildAppPanel() {
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Check an app before you install it', style: AppText.heading),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Scammers send fake bank, KYC and delivery apps as .apk files on '
+            'WhatsApp and SMS. Pick the file: ScamShield shows what it could '
+            'do on your phone and whether it matches known malware.',
+            style: AppText.bodyMuted,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          ElevatedButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const ApkScanScreen(pickOnOpen: true),
               ),
             ),
+            icon: const Icon(Icons.android_rounded, size: 20),
+            label: const Text('Choose an app file'),
           ),
         ],
       ),
@@ -1229,119 +1237,63 @@ class _ScanScreenState extends State<ScanScreen>
       ),
     ];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('More ways to check', style: AppText.label),
-        const SizedBox(height: 10),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: 2.3,
-          children: [
-            for (final (icon, title, subtitle, onTap) in scans)
-              Pressable(
-                onTap: onTap,
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: AppColors.surfaceLight.withValues(alpha: 0.4),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(icon, color: AppColors.primary, size: 22),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              subtitle,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                color: AppColors.textSecondary,
-                                height: 1.25,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ],
+    return AppSection(
+      label: 'More ways to check',
+      child: AppListGroup(
+        children: [
+          for (final (icon, title, subtitle, onTap) in scans)
+            AppListRow(
+              icon: icon,
+              title: title,
+              subtitle: subtitle,
+              onTap: onTap,
+            ),
+        ],
+      ),
     );
   }
 
   Widget _buildSamplePrompts() {
+    // Real shapes of the scams people in India receive, not generic ones.
     final samples = [
-      'URGENT: Your account has been suspended. Verify at http://bit.ly/bank-fix',
-      'Congratulations! You won \$10,000 cash. Reply with your bank details.',
-      'Your package #92819 is waiting. Pay \$2.50 fee at http://fake-post.top',
+      'Dear customer, your SBI YONO account will be blocked today. Update '
+          'your PAN at http://sbi-kyc-update.xyz',
+      'Your electricity connection will be cut tonight at 9:30 pm. Call our '
+          'officer on 9876543210 immediately.',
+      'India Post: your parcel is held at the depot. Pay Rs 25 redelivery '
+          'fee at http://indiapost-help.top',
     ];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Try an example', style: AppText.label),
-        const SizedBox(height: 10),
-        ...samples.asMap().entries.map(
-          (entry) => Reveal(
-            delay: Reveal.step(entry.key, baseMs: 90),
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Pressable(
+    return AppSection(
+      label: 'Not sure what to paste? Try one of these',
+      child: AppListGroup(
+        children: [
+          for (final sample in samples)
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
                 onTap: () {
-                  _controller.text = entry.value;
+                  _controller.text = sample;
                   _analyze();
                 },
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: AppColors.surfaceLight.withValues(alpha: 0.4),
-                    ),
-                  ),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
-                        Icons.touch_app_outlined,
-                        color: AppColors.primary,
-                        size: 16,
+                      const Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: Icon(
+                          Icons.sms_outlined,
+                          color: AppColors.textSecondary,
+                          size: 20,
+                        ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Text(
-                          entry.value,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
+                          sample,
+                          style: AppText.body.copyWith(fontSize: 15),
                         ),
                       ),
                     ],
@@ -1349,9 +1301,8 @@ class _ScanScreenState extends State<ScanScreen>
                 ),
               ),
             ),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
