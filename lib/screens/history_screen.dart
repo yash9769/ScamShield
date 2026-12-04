@@ -180,7 +180,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 '${record.source ?? 'Unknown source'} · ${record.timestamp.toString().substring(0, 16)}',
                 style: const TextStyle(
                   color: AppColors.textSecondary,
-                  fontSize: 11,
+                  fontSize: 13,
                 ),
               ),
               const SizedBox(height: 16),
@@ -208,7 +208,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               Text(
                 record.summary,
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   color: AppColors.textPrimary,
                   height: 1.4,
                 ),
@@ -226,7 +226,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         Text(
                           '${i.type}: ',
                           style: const TextStyle(
-                            fontSize: 12,
+                            fontSize: 13,
                             color: AppColors.textSecondary,
                           ),
                         ),
@@ -234,7 +234,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           child: SelectableText(
                             i.value,
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: 13,
                               color: AppColors.warning,
                             ),
                           ),
@@ -256,12 +256,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   icon: const Icon(
                     Icons.gavel_outlined,
                     size: 18,
-                    color: Colors.black,
+                    color: AppColors.onPrimary,
                   ),
                   label: const Text(
                     'Export complaint evidence (PDF)',
                     style: TextStyle(
-                      color: Colors.black,
+                      color: AppColors.onPrimary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -278,7 +278,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 'Creates a PDF with the message, timestamp and extracted links/numbers, '
                 'ready to attach to a cybercrime.gov.in complaint or a bank dispute.',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 13,
                   color: AppColors.textSecondary,
                   height: 1.35,
                 ),
@@ -364,7 +364,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ? TextField(
                 controller: _searchController,
                 autofocus: true,
-                style: const TextStyle(color: Colors.white),
+                style: const TextStyle(color: AppColors.textPrimary),
                 decoration: const InputDecoration(
                   hintText: 'Search history...',
                   hintStyle: TextStyle(color: AppColors.textSecondary),
@@ -405,7 +405,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => ScanNowBottomSheet.show(context),
         backgroundColor: AppColors.primary,
-        foregroundColor: Colors.black,
+        foregroundColor: AppColors.onPrimary,
         icon: const Icon(Icons.shield_outlined),
         label: const Text(
           "New scan",

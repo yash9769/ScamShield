@@ -20,7 +20,6 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import '../widgets/scan_now_bottom_sheet.dart';
-import '../widgets/motion.dart';
 import '../widgets/ui_kit.dart';
 import '../services/user_profile_service.dart';
 import 'sim_lock_screen.dart';
@@ -35,7 +34,11 @@ import 'cybercrime_screen.dart';
 import 'trends_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  /// Switches the app to the Scan tab. MainNavigation passes it; on its own
+  /// (tests, a pushed route) the button opens the scan sheet instead.
+  final VoidCallback? onOpenScan;
+
+  const HomeScreen({super.key, this.onOpenScan});
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -44,8 +47,6 @@ class _HomeScreenState extends State<HomeScreen> {
   final ScanRepository _repo = ScanRepository();
   ScanStatistics? _stats;
   List<ScanRecord> _recent = [];
-  bool _isTapped = false;
-  bool _isHovered = false;
 
   @override
   void initState() {
@@ -88,7 +89,21 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: AppSpacing.screen,
-        title: const Text('ScamShield'),
+        title: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: Image.asset(
+                'assets/icon.png',
+                width: 32,
+                height: 32,
+                errorBuilder: (_, _, _) => const SizedBox(width: 32),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            const Text('ScamShield'),
+          ],
+        ),
         actions: [
           Semantics(
             label: 'Open profile settings',
@@ -103,9 +118,9 @@ class _HomeScreenState extends State<HomeScreen> {
               child: ValueListenableBuilder<String>(
                 valueListenable: UserProfileService.avatarNotifier,
                 builder: (ctx, avatar, _) => CircleAvatar(
-                  radius: 16,
+                  radius: 18,
                   backgroundColor: AppColors.surfaceLight,
-                  foregroundImage: NetworkImage(avatar),
+                  foregroundImage: avatar.isEmpty ? null : NetworkImage(avatar),
                   child: const Icon(
                     Icons.person_rounded,
                     size: 18,
@@ -131,180 +146,57 @@ class _HomeScreenState extends State<HomeScreen> {
             AppSpacing.huge,
           ),
           children: [
-            Reveal(delay: Reveal.step(0), child: _buildScanPrompt()),
-            const SizedBox(height: AppSpacing.xl),
-            Reveal(delay: Reveal.step(1), child: _buildStatusLine()),
-            const SizedBox(height: AppSpacing.xxl),
-            Reveal(
-              delay: Reveal.step(2),
-              child: AppSection(
-                label: 'Also check',
-                child: _buildTools(context),
-              ),
+            _buildScanPrompt(),
+            const SizedBox(height: AppSpacing.xxxl),
+            _buildStatusLine(),
+            const SizedBox(height: AppSpacing.xxxl),
+            AppSection(
+              label: 'Recent checks',
+              actionLabel: _recent.isEmpty ? null : 'See all',
+              onAction: _recent.isEmpty ? null : _openHistory,
+              child: _buildRecent(),
             ),
-            const SizedBox(height: AppSpacing.xxl),
-            Reveal(
-              delay: Reveal.step(3),
-              child: AppSection(
-                label: 'Recent checks',
-                actionLabel: _recent.isEmpty ? null : 'See all',
-                onAction: _recent.isEmpty ? null : _openHistory,
-                child: _buildRecent(),
-              ),
-            ),
+            const SizedBox(height: AppSpacing.xxxl),
+            AppSection(label: 'Also check', child: _buildTools(context)),
           ],
         ),
       ),
     );
   }
 
-  /// The primary action, first on the screen.
+  /// The primary action, first on the screen and the biggest thing on it.
   ///
-  /// Styled as an input rather than a button because that is what it leads to
-  /// and what it invites — a field you paste into reads as "put the message
-  /// here", where a button labelled SCAN NOW reads as "something will happen,
-  /// unclear what". The tap target is the whole card.
+  /// One question in large type, one sentence of help, and one full-width
+  /// button. The second button is for everything that is not a pasted
+  /// message (a QR code, a screenshot, a file), so the first one can stay
+  /// simple.
   Widget _buildScanPrompt() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Is this a scam?', style: AppText.title),
-        const SizedBox(height: AppSpacing.xs),
+        const SizedBox(height: AppSpacing.sm),
+        Text('Got a message that worries you?', style: AppText.display),
+        const SizedBox(height: AppSpacing.md),
         Text(
-          'Paste a message, link or number and get an answer in seconds.',
+          'Paste it here. ScamShield tells you if it is a scam and what to do '
+          'next.',
           style: AppText.bodyMuted,
         ),
-        const SizedBox(height: AppSpacing.lg),
-        StatefulBuilder(
-          builder: (context, setState) {
-            return AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              transformAlignment: Alignment.center,
-              transform: Matrix4.diagonal3Values(
-                _isTapped ? 0.98 : (_isHovered ? 1.01 : 1.0),
-                _isTapped ? 0.98 : (_isHovered ? 1.01 : 1.0),
-                1.0,
-              ),
-              child: Semantics(
-                label: 'Scan a message, link, or phone number for scams',
-                button: true,
-                child: MouseRegion(
-                  onEnter: (_) => setState(() => _isHovered = true),
-                  onExit: (_) => setState(() => _isHovered = false),
-                  child: GestureDetector(
-                    onTapDown: (_) => setState(() => _isTapped = true),
-                    onTapUp: (_) => setState(() => _isTapped = false),
-                    onTapCancel: () => setState(() => _isTapped = false),
-                    child: AppCard(
-                      onTap: () => ScanNowBottomSheet.show(context),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xl,
-                        vertical: AppSpacing.xl,
-                      ),
-                      // Use AppCard's tone parameter instead of custom decoration
-                      tone: _isHovered ? AppColors.primary : null,
-                      child: Row(
-                        children: [
-                          // Wrap icon in its own AnimatedContainer for hover effects
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.all(AppSpacing.md),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(
-                                alpha: _isHovered ? 0.15 : 0.1,
-                              ),
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                            ),
-                            child: AnimatedScale(
-                              duration: const Duration(milliseconds: 150),
-                              scale: _isHovered ? 1.1 : 1.0,
-                              child: const Icon(
-                                Icons.search_rounded,
-                                color: AppColors.primary,
-                                size: 24,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.lg),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Check a message or link',
-                                  style: AppText.body.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                                const SizedBox(height: AppSpacing.xs),
-                                Text(
-                                  'Paste any content to scan for scams',
-                                  style: AppText.secondary.copyWith(
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 10,
-                            ),
-                            transform: Matrix4.diagonal3Values(
-                              _isHovered ? 1.05 : 1.0,
-                              _isHovered ? 1.05 : 1.0,
-                              1.0,
-                            ),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: _isHovered
-                                    ? [
-                                        AppColors.primary.withValues(
-                                          alpha: 0.95,
-                                        ),
-                                        AppColors.primary,
-                                      ]
-                                    : [
-                                        AppColors.primary,
-                                        AppColors.primary.withValues(
-                                          alpha: 0.9,
-                                        ),
-                                      ],
-                              ),
-                              borderRadius: BorderRadius.circular(AppRadius.sm),
-                              boxShadow: _isHovered
-                                  ? [
-                                      BoxShadow(
-                                        color: AppColors.primary.withValues(
-                                          alpha: 0.4,
-                                        ),
-                                        blurRadius: 12,
-                                        offset: const Offset(0, 4),
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                            child: const Text(
-                              'Scan now',
-                              style: TextStyle(
-                                color: Color(0xFF08121F),
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
+        const SizedBox(height: AppSpacing.xxl),
+        Semantics(
+          button: true,
+          label: 'Check a message, link or phone number for scams',
+          child: ElevatedButton.icon(
+            onPressed: widget.onOpenScan ?? () => ScanNowBottomSheet.show(context),
+            icon: const Icon(Icons.shield_outlined, size: 22),
+            label: const Text('Check a message'),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        OutlinedButton.icon(
+          onPressed: () => ScanNowBottomSheet.show(context),
+          icon: const Icon(Icons.qr_code_scanner_rounded, size: 22),
+          label: const Text('QR code, screenshot or file'),
         ),
       ],
     );
@@ -360,20 +252,21 @@ class _HomeScreenState extends State<HomeScreen> {
             Container(
               padding: const EdgeInsets.all(AppSpacing.sm),
               decoration: BoxDecoration(
-                color: AppColors.success.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
+                color: AppColors.primaryWash,
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               child: const Icon(
-                Icons.shield_outlined,
-                size: 18,
-                color: AppColors.success,
+                Icons.lightbulb_outline_rounded,
+                size: 22,
+                color: AppColors.primary,
               ),
             ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(
-                'Nothing checked yet. Your first scan takes about five seconds.',
-                style: AppText.secondary,
+                'Nothing checked yet. Your first check takes about five '
+                'seconds.',
+                style: AppText.body,
               ),
             ),
           ],
@@ -434,18 +327,13 @@ class _HomeScreenState extends State<HomeScreen> {
             Text(
               '$current',
               style: AppText.display.copyWith(
-                fontSize: 28,
-                fontWeight: FontWeight.w700,
                 color: color ?? AppColors.textPrimary,
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
               label,
-              style: AppText.caption.copyWith(
-                height: 1.3,
-                color: AppColors.textSecondary,
-              ),
+              style: AppText.secondary,
             ),
           ],
         );
@@ -535,19 +423,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    return AppListGroup(
-      children: _recent
-          .asMap()
-          .entries
-          .map(
-            (entry) => Reveal(
-              delay: Reveal.step(entry.key, stepMs: 35),
-              offsetY: 8,
-              child: _recentRow(entry.value),
-            ),
-          )
-          .toList(),
-    );
+    return AppListGroup(children: [for (final r in _recent) _recentRow(r)]);
   }
 
   Widget _recentRow(ScanRecord r) {
@@ -574,13 +450,13 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Row(
             children: [
               Container(
-                width: 36,
-                height: 36,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: v.color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  color: v.wash,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
-                child: Icon(v.icon, color: v.color, size: 19),
+                child: Icon(v.icon, color: v.color, size: 22),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
@@ -592,10 +468,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         Text(
                           v.label,
-                          style: AppText.subheading.copyWith(
-                            color: v.color,
-                            fontSize: 15,
-                          ),
+                          style: AppText.subheading.copyWith(color: v.color),
                         ),
                         const Spacer(),
                         Text(timeStr, style: AppText.caption),

@@ -19,6 +19,7 @@ import '../data/models/scan_record.dart';
 import '../data/repositories/scan_repository.dart';
 import '../services/report_generator_service.dart';
 import '../theme.dart';
+import '../widgets/ui_kit.dart';
 
 class CybercrimeScreen extends StatefulWidget {
   /// When opened from a specific result, that scan is offered first.
@@ -194,7 +195,7 @@ class _CybercrimeScreenState extends State<CybercrimeScreen> {
             'to your complaint.',
             style: TextStyle(
               color: AppColors.textSecondary,
-              fontSize: 12.5,
+              fontSize: 13,
               height: 1.4,
             ),
           ),
@@ -231,9 +232,9 @@ class _CybercrimeScreenState extends State<CybercrimeScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${records[i].classification.toUpperCase()} · ${records[i].timestamp.day}/${records[i].timestamp.month}/${records[i].timestamp.year}',
+                            '${verdictStyleFor(records[i].classification).label}, ${records[i].timestamp.day}/${records[i].timestamp.month}/${records[i].timestamp.year}',
                             style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 13,
                               color: AppColors.textSecondary,
                             ),
                           ),
@@ -267,7 +268,7 @@ class _CybercrimeScreenState extends State<CybercrimeScreen> {
             'right places.',
             style: TextStyle(
               color: AppColors.textSecondary,
-              fontSize: 11.5,
+              fontSize: 13,
               height: 1.4,
             ),
           ),
@@ -324,7 +325,7 @@ class _ActionCard extends StatelessWidget {
                     Text(
                       subtitle,
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         color: AppColors.textSecondary,
                         height: 1.35,
                       ),
@@ -359,7 +360,7 @@ class _Step extends StatelessWidget {
             backgroundColor: AppColors.surfaceLight,
             child: Text(
               '$number',
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
             ),
           ),
           const SizedBox(width: 10),

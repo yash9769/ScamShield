@@ -255,11 +255,11 @@ class _LearningModuleScreenState extends State<LearningModuleScreen>
                 onPressed: () {
                   _tabController.animateTo(1);
                 },
-                icon: const Icon(Icons.arrow_forward, color: Colors.black),
+                icon: const Icon(Icons.arrow_forward, color: AppColors.onPrimary),
                 label: const Text(
                   'PROCEED TO QUIZ →',
                   style: TextStyle(
-                    color: Colors.black,
+                    color: AppColors.onPrimary,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -330,7 +330,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen>
                 child: Text(
                   passed ? 'Complete & Return' : 'Retry Quiz',
                   style: const TextStyle(
-                    color: Colors.black,
+                    color: AppColors.onPrimary,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -447,7 +447,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen>
                                   ? AppColors.background
                                   : AppColors.textSecondary,
                               fontWeight: FontWeight.bold,
-                              fontSize: 12,
+                              fontSize: 13,
                             ),
                           ),
                         ),

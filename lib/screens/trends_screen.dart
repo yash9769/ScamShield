@@ -106,10 +106,10 @@ class _TrendsScreenState extends State<TrendsScreen> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: _windowDays == days
-                        ? Colors.black
+                        ? AppColors.onPrimary
                         : AppColors.textSecondary,
                     fontWeight: FontWeight.w600,
-                    fontSize: 12.5,
+                    fontSize: 13,
                   ),
                 ),
               ),
@@ -163,7 +163,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
                       'submitted by the community in the last ${trends.windowDays} days',
                       style: const TextStyle(
                         color: AppColors.textSecondary,
-                        fontSize: 12,
+                        fontSize: 13,
                       ),
                     ),
                   ],
@@ -177,9 +177,9 @@ class _TrendsScreenState extends State<TrendsScreen> {
       Reveal(
         delay: Reveal.step(2),
         child: const Text(
-          'BY CATEGORY',
+          'By category',
           style: TextStyle(
-            fontSize: 10.5,
+            fontSize: 13,
             fontWeight: FontWeight.w700,
             color: AppColors.textSecondary,
             letterSpacing: 0,
@@ -199,7 +199,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
         'numbers and links themselves are never shown here.',
         style: TextStyle(
           color: AppColors.textSecondary,
-          fontSize: 11,
+          fontSize: 13,
           height: 1.4,
         ),
       ),
@@ -225,7 +225,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
                   item.category,
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
-                    fontSize: 13.5,
+                    fontSize: 14,
                   ),
                 ),
               ),
@@ -256,7 +256,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
             '${item.distinctIndicators} distinct number(s)/link(s) reported',
             style: const TextStyle(
               color: AppColors.textSecondary,
-              fontSize: 11,
+              fontSize: 13,
             ),
           ),
         ],
@@ -290,7 +290,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(
               color: AppColors.textSecondary,
-              fontSize: 12.5,
+              fontSize: 13,
               height: 1.4,
             ),
           ),
@@ -343,18 +343,18 @@ class _TrendsScreenState extends State<TrendsScreen> {
     ];
     return [
       const Text(
-        'SCAMS TO WATCH FOR',
+        'Scams to watch for',
         style: TextStyle(
-          fontSize: 11,
+          fontSize: 13,
           fontWeight: FontWeight.bold,
           color: AppColors.textSecondary,
-          letterSpacing: 0.6,
+          letterSpacing: 0,
         ),
       ),
       const SizedBox(height: 4),
       const Text(
         'Common patterns, built into the app. Not live data.',
-        style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+        style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
       ),
       const SizedBox(height: 10),
       for (final (icon, title, text) in scams)
@@ -378,7 +378,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
                       title,
                       style: const TextStyle(
                         fontWeight: FontWeight.w600,
-                        fontSize: 13.5,
+                        fontSize: 14,
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -386,7 +386,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
                       text,
                       style: const TextStyle(
                         color: AppColors.textSecondary,
-                        fontSize: 12.5,
+                        fontSize: 13,
                         height: 1.4,
                       ),
                     ),
@@ -427,7 +427,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: AppColors.textSecondary,
-              fontSize: 12.5,
+              fontSize: 13,
               height: 1.4,
             ),
           ),

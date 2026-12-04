@@ -11,12 +11,16 @@ import 'package:flutter/services.dart';
 
 /// A one-shot entrance animation: content fades in while easing upward.
 ///
-/// Use [delay] to stagger a column/grid of items (see [Reveal.step]):
-/// ```dart
-/// children: items.asMap().entries.map((e) =>
-///   Reveal(delay: Reveal.step(e.key), child: e.value)).toList()
-/// ```
+/// Only for content that is *new*, such as a scan result arriving. Screens
+/// used to wrap every section in a staggered Reveal, so each screen took half
+/// a second to assemble itself every time it opened: motion for its own sake,
+/// in an app people open while anxious. Entrance-on-open is now off
+/// ([entranceOnOpen]); a Reveal with [onChange] set still animates, and
+/// nothing animates when the system asks for reduced motion.
 class Reveal extends StatefulWidget {
+  /// Whether screen-opening Reveals animate. Off by design; see above.
+  static const bool entranceOnOpen = false;
+
   final Widget child;
   final Duration delay;
   final Duration duration;
@@ -27,13 +31,18 @@ class Reveal extends StatefulWidget {
   /// Optional horizontal travel (positive = slides left into place).
   final double offsetX;
 
+  /// Set for content that appears because something changed (a result, an
+  /// error), which is the one case where motion tells the user something.
+  final bool onChange;
+
   const Reveal({
     super.key,
     required this.child,
     this.delay = Duration.zero,
-    this.duration = const Duration(milliseconds: 520),
-    this.offsetY = 22,
+    this.duration = const Duration(milliseconds: 320),
+    this.offsetY = 12,
     this.offsetX = 0,
+    this.onChange = false,
   });
 
   /// Staggered delay for the i-th item in a list. Tuned to feel brisk, not laggy.
@@ -50,6 +59,11 @@ class _RevealState extends State<Reveal> {
   @override
   void initState() {
     super.initState();
+    // No timer at all for a Reveal that will not animate.
+    if (!widget.onChange && !Reveal.entranceOnOpen) {
+      _run = true;
+      return;
+    }
     if (widget.delay == Duration.zero) {
       _run = true;
     } else {
@@ -61,6 +75,10 @@ class _RevealState extends State<Reveal> {
 
   @override
   Widget build(BuildContext context) {
+    final animate =
+        (widget.onChange || Reveal.entranceOnOpen) &&
+        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    if (!animate) return widget.child;
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: _run ? 1 : 0),
       duration: widget.duration,

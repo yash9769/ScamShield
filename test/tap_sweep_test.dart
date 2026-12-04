@@ -10,7 +10,6 @@
 // left is a real defect in the app.
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -39,6 +38,8 @@ import 'package:scamshield/screens/simple_home_screen.dart';
 import 'package:scamshield/screens/trends_screen.dart';
 import 'package:scamshield/theme.dart';
 import 'package:scamshield/widgets/motion.dart';
+
+import 'support/app_fonts.dart';
 
 final _screens = <String, Widget Function()>{
   'ApkScanScreen': () => const ApkScanScreen(),
@@ -139,11 +140,7 @@ void main() {
   databaseFactory = databaseFactoryFfi;
 
   setUpAll(() async {
-    final inter = FontLoader('Inter');
-    for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
-      inter.addFont(rootBundle.load('assets/fonts/Inter-$w.ttf'));
-    }
-    await inter.load();
+    await loadAppFonts();
   });
 
   for (final entry in _screens.entries) {

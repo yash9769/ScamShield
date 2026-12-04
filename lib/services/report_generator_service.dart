@@ -94,16 +94,16 @@ class _ReportAssets {
 
   static Future<_ReportAssets> load() async {
     final regular = pw.Font.ttf(
-      await rootBundle.load('assets/fonts/Inter-Regular.ttf'),
+      await rootBundle.load('assets/fonts/IBMPlexSans-Regular.ttf'),
     );
     final medium = pw.Font.ttf(
-      await rootBundle.load('assets/fonts/Inter-Medium.ttf'),
+      await rootBundle.load('assets/fonts/IBMPlexSans-Medium.ttf'),
     );
     final semiBold = pw.Font.ttf(
-      await rootBundle.load('assets/fonts/Inter-SemiBold.ttf'),
+      await rootBundle.load('assets/fonts/IBMPlexSans-SemiBold.ttf'),
     );
     final bold = pw.Font.ttf(
-      await rootBundle.load('assets/fonts/Inter-Bold.ttf'),
+      await rootBundle.load('assets/fonts/IBMPlexSans-Bold.ttf'),
     );
     final logoBytes = await rootBundle.load('assets/icon.png');
     return _ReportAssets(

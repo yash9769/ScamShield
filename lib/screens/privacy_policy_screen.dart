@@ -47,7 +47,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   'Policy version ${ConsentService.currentPolicyVersion}',
                   style: const TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 12,
+                    fontSize: 13,
                   ),
                 ),
               ),

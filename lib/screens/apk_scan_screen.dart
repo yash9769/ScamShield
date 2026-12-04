@@ -173,7 +173,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
                       _scanStages[index],
                       style: TextStyle(
                         color: isCompleted
-                            ? Colors.white
+                            ? AppColors.textPrimary
                             : (isCurrent
                                   ? AppColors.primary
                                   : AppColors.textSecondary),
@@ -303,16 +303,16 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
           const Text(
             'Extract permissions, secrets, YARA signatures & OSINT metrics',
             textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
           ),
           const SizedBox(height: 16),
           ElevatedButton.icon(
             onPressed: _isScanning ? null : _pickAndScanApk,
-            icon: const Icon(Icons.file_open_outlined, color: Colors.black),
+            icon: const Icon(Icons.file_open_outlined, color: AppColors.onPrimary),
             label: Text(
               _fileName != null ? 'Select different APK' : 'Choose APK file',
               style: const TextStyle(
-                color: Colors.black,
+                color: AppColors.onPrimary,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -359,9 +359,9 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'SCANNED FILE',
+                  'Scanned file',
                   style: TextStyle(
-                    fontSize: 9,
+                    fontSize: 13,
                     fontWeight: FontWeight.bold,
                     color: AppColors.textSecondary,
                     letterSpacing: 0,
@@ -475,7 +475,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
 
         // ── 2. SECURITY FINDINGS ──────────────────────────────────────────
         if (riskDetails.isNotEmpty) ...[
-          _buildSectionHeader('SECURITY FINDINGS', Icons.security),
+          _buildSectionHeader('Security findings', Icons.security),
           const SizedBox(height: 8),
           ...riskDetails.map(
             (finding) => _buildFindingCard(finding, levelColor),
@@ -484,13 +484,13 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
         ],
 
         // ── 3. VIRUSTOTAL ─────────────────────────────────────────────────
-        _buildSectionHeader('VIRUSTOTAL', Icons.biotech),
+        _buildSectionHeader('VirusTotal', Icons.biotech),
         const SizedBox(height: 8),
         _buildVirusTotalCard(vt),
         const SizedBox(height: 20),
 
         // ── 4. GOOGLE SAFE BROWSING ───────────────────────────────────────
-        _buildSectionHeader('GOOGLE SAFE BROWSING', Icons.shield_outlined),
+        _buildSectionHeader('Google Safe Browsing', Icons.shield_outlined),
         const SizedBox(height: 8),
         _buildSafeBrowsingCard(sb, sbResults),
         const SizedBox(height: 20),
@@ -537,7 +537,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
 
         // ── 9. RISK SCORE BREAKDOWN ───────────────────────────────────────
         if (riskBreakdown.isNotEmpty) ...[
-          _buildSectionHeader('RISK SCORE BREAKDOWN', Icons.bar_chart),
+          _buildSectionHeader('Risk score breakdown', Icons.bar_chart),
           const SizedBox(height: 8),
           _buildBreakdownCard(riskBreakdown, score),
           const SizedBox(height: 20),
@@ -573,11 +573,11 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
                 }
               }
             },
-            icon: const Icon(Icons.picture_as_pdf, color: Colors.black),
+            icon: const Icon(Icons.picture_as_pdf, color: AppColors.onPrimary),
             label: const Text(
-              'EXPORT SECURITY AUDIT PDF',
+              'Export security report (PDF)',
               style: TextStyle(
-                color: Colors.black,
+                color: AppColors.onPrimary,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -645,7 +645,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
           ),
           if (riskDetails.isNotEmpty) ...[
             const SizedBox(height: 12),
-            const Divider(color: Colors.white24),
+            const Divider(color: AppColors.surfaceLight),
             const SizedBox(height: 8),
             const Text(
               'Why this score?',
@@ -672,7 +672,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
                           child: Text(
                             d,
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: 13,
                               color: AppColors.textPrimary,
                             ),
                           ),
@@ -686,7 +686,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: Colors.white12,
+              color: AppColors.surfaceLight,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
@@ -694,7 +694,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
                   ? '🛡 Full Server Analysis'
                   : '📱 On-Device Analysis',
               style: const TextStyle(
-                fontSize: 11,
+                fontSize: 13,
                 color: AppColors.textSecondary,
               ),
             ),
@@ -745,7 +745,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
       statusIcon = Icons.cloud_off_outlined;
     } else if (malicious > 0) {
       statusColor = AppColors.danger;
-      statusText = 'MALICIOUS DETECTED';
+      statusText = 'Malicious app detected';
       statusIcon = Icons.dangerous_outlined;
     } else if (suspicious > 0) {
       statusColor = AppColors.warning;
@@ -845,7 +845,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
           'Flagged URLs:',
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            fontSize: 12,
+            fontSize: 13,
             color: AppColors.danger,
           ),
         ),
@@ -858,7 +858,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
                 child: SelectableText(
                   r['url']?.toString() ?? '',
                   style: const TextStyle(
-                    fontSize: 10,
+                    fontSize: 13,
                     color: AppColors.danger,
                     fontFamily: 'monospace',
                   ),
@@ -869,7 +869,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
       if (results.isEmpty)
         const Text(
           'No URLs found in APK to check.',
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
         ),
     ]);
   }
@@ -961,7 +961,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
           'Certificate(s):',
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            fontSize: 11,
+            fontSize: 13,
             color: AppColors.textSecondary,
           ),
         ),
@@ -982,7 +982,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
                   Text(
                     'Subject: ${c['subject']}',
                     style: const TextStyle(
-                      fontSize: 10,
+                      fontSize: 13,
                       color: AppColors.textPrimary,
                     ),
                   ),
@@ -990,7 +990,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
                   Text(
                     'Issuer: ${c['issuer']}',
                     style: const TextStyle(
-                      fontSize: 10,
+                      fontSize: 13,
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -998,7 +998,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
                   SelectableText(
                     'SHA-256: ${c['sha256']}',
                     style: const TextStyle(
-                      fontSize: 9,
+                      fontSize: 13,
                       fontFamily: 'monospace',
                       color: AppColors.textSecondary,
                     ),
@@ -1011,7 +1011,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
         const SizedBox(height: 4),
         const Text(
           'No certificate data extracted.',
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
         ),
       ],
       if (permissions.isNotEmpty) ...[
@@ -1020,7 +1020,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
           'Permissions:',
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            fontSize: 11,
+            fontSize: 13,
             color: AppColors.textSecondary,
           ),
         ),
@@ -1051,7 +1051,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
               child: Text(
                 shortP,
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 13,
                   color: isDangerous ? AppColors.danger : AppColors.textPrimary,
                   fontWeight: isDangerous ? FontWeight.bold : FontWeight.normal,
                 ),
@@ -1066,7 +1066,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
               '+${permissions.length - 30} more permissions',
               style: const TextStyle(
                 color: AppColors.textSecondary,
-                fontSize: 11,
+                fontSize: 13,
               ),
             ),
           ),
@@ -1107,7 +1107,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
           style: const TextStyle(
             fontWeight: FontWeight.bold,
             color: AppColors.warning,
-            fontSize: 12,
+            fontSize: 13,
           ),
         ),
         const SizedBox(height: 4),
@@ -1119,7 +1119,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
                 child: SelectableText(
                   u,
                   style: const TextStyle(
-                    fontSize: 10,
+                    fontSize: 13,
                     color: AppColors.warning,
                     fontFamily: 'monospace',
                   ),
@@ -1162,7 +1162,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
                     child: Text(
                       factor,
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         color: AppColors.textPrimary,
                       ),
                     ),
@@ -1172,7 +1172,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       color: barColor,
-                      fontSize: 12,
+                      fontSize: 13,
                     ),
                   ),
                 ],
@@ -1191,12 +1191,12 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
           ),
         );
       }),
-      const Divider(color: Colors.white24),
+      const Divider(color: AppColors.surfaceLight),
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           const Text(
-            'TOTAL RISK SCORE',
+            'Total risk score',
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
           ),
           Text(
@@ -1254,7 +1254,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
               label,
               style: const TextStyle(
                 color: AppColors.textSecondary,
-                fontSize: 11,
+                fontSize: 13,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -1263,7 +1263,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
             child: Text(
               value,
               style: const TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 color: AppColors.textPrimary,
               ),
             ),
@@ -1285,7 +1285,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
               label,
               style: const TextStyle(
                 color: AppColors.textSecondary,
-                fontSize: 11,
+                fontSize: 13,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -1303,7 +1303,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
               child: SelectableText(
                 value,
                 style: const TextStyle(
-                  fontSize: 10,
+                  fontSize: 13,
                   fontFamily: 'monospace',
                   color: AppColors.textPrimary,
                 ),

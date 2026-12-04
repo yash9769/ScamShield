@@ -190,14 +190,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                   Reveal(
                     delay: Reveal.step(5),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         const Text(
                           'Already have an account?',
                           style: TextStyle(
                             color: AppColors.textSecondary,
-                            fontSize: 13,
+                            fontSize: 16,
                           ),
                         ),
                         TextButton(
@@ -207,7 +208,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             style: TextStyle(
                               color: AppColors.primary,
                               fontWeight: FontWeight.w600,
-                              fontSize: 13,
+                              fontSize: 16,
                             ),
                           ),
                         ),
@@ -228,7 +229,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
           color: AppColors.surfaceLight.withValues(alpha: 0.5),
         ),
@@ -242,7 +243,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             autofillHints: const [AutofillHints.name],
             enabled: !busy,
             onSubmitted: (_) => _emailFocus.requestFocus(),
-            style: const TextStyle(color: Colors.white, fontSize: 14.5),
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
             decoration: const InputDecoration(
               labelText: 'Full name',
               prefixIcon: Icon(
@@ -261,7 +262,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             autofillHints: const [AutofillHints.email],
             enabled: !busy,
             onSubmitted: (_) => _passwordFocus.requestFocus(),
-            style: const TextStyle(color: Colors.white, fontSize: 14.5),
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
             decoration: const InputDecoration(
               labelText: 'Email',
               prefixIcon: Icon(
@@ -280,13 +281,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
             autofillHints: const [AutofillHints.newPassword],
             enabled: !busy,
             onSubmitted: (_) => _register(),
-            style: const TextStyle(color: Colors.white, fontSize: 14.5),
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
             decoration: InputDecoration(
               labelText: 'Password',
               helperText: 'At least 8 characters, with letters and numbers.',
               helperStyle: const TextStyle(
                 color: AppColors.textSecondary,
-                fontSize: 11,
+                fontSize: 13,
               ),
               prefixIcon: const Icon(
                 Icons.lock_outline,
@@ -315,7 +316,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
               ),
               child: _isLoading
@@ -324,14 +325,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.4,
-                        color: Colors.black,
+                        color: AppColors.onPrimary,
                       ),
                     )
                   : const Text(
                       'Create account',
                       style: TextStyle(
-                        color: Colors.black,
-                        fontSize: 15.5,
+                        color: AppColors.onPrimary,
+                        fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

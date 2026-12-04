@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme.dart';
+import '../widgets/ui_kit.dart';
 import '../services/api_service.dart';
 import '../services/scam_detector.dart';
 import '../services/simple_mode_service.dart';
@@ -46,7 +47,6 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
   // adjusted in one place if it turns out still to be too small in testing.
   static const double _bodySize = 18;
   static const double _buttonSize = 20;
-  static const double _verdictSize = 34;
 
   @override
   void dispose() {
@@ -130,7 +130,7 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
       SnackBar(
         content: Text(message, style: const TextStyle(fontSize: _bodySize)),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.surfaceLight,
+        backgroundColor: AppColors.textPrimary,
         duration: const Duration(seconds: 4),
       ),
     );
@@ -146,10 +146,7 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Is this a scam?',
-                style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
-              ),
+              Text('Is this a scam?', style: AppText.display),
               const SizedBox(height: 8),
               const Text(
                 'Paste the message you received and press Check.',
@@ -202,8 +199,8 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.surfaceLight),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: const Color(0xFFC9D1DD), width: 1.5),
       ),
       padding: const EdgeInsets.all(4),
       child: TextField(
@@ -212,12 +209,15 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
         minLines: 4,
         style: const TextStyle(fontSize: _bodySize, height: 1.4),
         decoration: const InputDecoration(
+          filled: false,
           hintText: 'The message goes here',
           hintStyle: TextStyle(
             fontSize: _bodySize,
             color: AppColors.textSecondary,
           ),
           border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
           contentPadding: EdgeInsets.all(14),
         ),
       ),
@@ -235,7 +235,7 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
     final child = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(icon, size: 24, color: filled ? Colors.black : AppColors.primary),
+        Icon(icon, size: 24, color: filled ? AppColors.onPrimary : AppColors.primary),
         const SizedBox(width: 12),
         Flexible(
           child: Text(
@@ -243,7 +243,7 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
             style: TextStyle(
               fontSize: _buttonSize,
               fontWeight: FontWeight.bold,
-              color: filled ? Colors.black : AppColors.primary,
+              color: filled ? AppColors.onPrimary : AppColors.primary,
             ),
           ),
         ),
@@ -258,7 +258,7 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
               ),
               child: child,
@@ -268,7 +268,7 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: AppColors.primary, width: 1.5),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
               ),
               child: child,
@@ -280,70 +280,30 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
     // The verdict, and what to do about it. No score, no percentage, no
     // "confidence" — those are things to think about, and someone mid-scam
     // does not need more to think about.
-    final (
-      Color color,
-      IconData icon,
-      String headline,
-      String advice,
-    ) = switch (result.classification) {
+    final (String headline, String advice) = switch (result.classification) {
       ScamClassification.scam => (
-        AppColors.danger,
-        Icons.dangerous,
         'This is a scam',
         'Do not reply. Do not click any link. Do not send money or share any '
             'code. It is safe to delete this message.',
       ),
       ScamClassification.suspicious => (
-        AppColors.warning,
-        Icons.warning_amber_rounded,
         'Be careful',
         'This may not be genuine. Do not send money or share any code. If it '
             'claims to be your bank, hang up and call the number printed on '
             'your card.',
       ),
       ScamClassification.safe => (
-        AppColors.success,
-        Icons.check_circle,
         'This looks safe',
         'Nothing dangerous was found. Still never share a code or password '
             'with anyone who contacts you first.',
       ),
     };
 
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color, width: 2),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Icon(icon, color: color, size: 64),
-          const SizedBox(height: 14),
-          Text(
-            headline,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: _verdictSize,
-              fontWeight: FontWeight.bold,
-              color: color,
-              height: 1.2,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            advice,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: _bodySize,
-              height: 1.5,
-              color: AppColors.textPrimary,
-            ),
-          ),
-        ],
-      ),
+    return VerdictPanel(
+      result.classification.name,
+      headline: headline,
+      advice: advice,
+      large: true,
     );
   }
 }

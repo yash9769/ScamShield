@@ -226,7 +226,7 @@ Scanning a QR code in payment apps (Zelle, Venmo, UPI) requests money FROM you. 
             child: const Text(
               'Next Scenario',
               style: TextStyle(
-                color: Colors.black,
+                color: AppColors.onPrimary,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -241,7 +241,7 @@ Scanning a QR code in payment apps (Zelle, Venmo, UPI) requests money FROM you. 
     return Scaffold(
       appBar: AppBar(
         title: const Text(
-          'Cyber Threat Academy',
+          'Learn to spot scams',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
         ),
         centerTitle: false,
@@ -256,7 +256,7 @@ Scanning a QR code in payment apps (Zelle, Venmo, UPI) requests money FROM you. 
               builder: (ctx, avatar, _) => CircleAvatar(
                 radius: 14,
                 backgroundColor: AppColors.surfaceLight,
-                foregroundImage: NetworkImage(avatar),
+                foregroundImage: avatar.isEmpty ? null : NetworkImage(avatar),
                 child: const Icon(
                   Icons.person_rounded,
                   size: 16,
@@ -287,7 +287,7 @@ Scanning a QR code in payment apps (Zelle, Venmo, UPI) requests money FROM you. 
               child: _buildProtocolCard(
                 Icons.email_outlined,
                 'Email integrity',
-                'Hover over embedded links to inspect true destination URLs before clicking.',
+                'Press and hold a link to see where it really goes before you open it.',
                 AppColors.primary,
               ),
             ),
@@ -321,7 +321,7 @@ Scanning a QR code in payment apps (Zelle, Venmo, UPI) requests money FROM you. 
                       'Scenario ${_challengeIndex + 1}/${_challenges.length}',
                       style: const TextStyle(
                         color: AppColors.primary,
-                        fontSize: 11,
+                        fontSize: 13,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -398,7 +398,7 @@ Scanning a QR code in payment apps (Zelle, Venmo, UPI) requests money FROM you. 
                   const Text(
                     'score',
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 13,
                       color: AppColors.textSecondary,
                       letterSpacing: 0,
                     ),
@@ -409,13 +409,13 @@ Scanning a QR code in payment apps (Zelle, Venmo, UPI) requests money FROM you. 
           ),
           const SizedBox(height: 16),
           const Text(
-            'Cyber Vigilance Rating',
+            'Your scam-spotting score',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
           const Text(
-            'Complete scenarios to level up your threat awareness rating.',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            'Answer the practice questions below to raise it.',
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
           ),
         ],
       ),
@@ -465,7 +465,7 @@ Scanning a QR code in payment apps (Zelle, Venmo, UPI) requests money FROM you. 
                     'See how your streak stacks up against your family and everyone else',
                     style: TextStyle(
                       color: AppColors.textSecondary,
-                      fontSize: 11.5,
+                      fontSize: 13,
                       height: 1.35,
                     ),
                   ),
@@ -518,9 +518,9 @@ Scanning a QR code in payment apps (Zelle, Venmo, UPI) requests money FROM you. 
                   title,
                   style: TextStyle(
                     color: color,
-                    fontSize: 11,
+                    fontSize: 13,
                     fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
+                    letterSpacing: 0,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -528,7 +528,7 @@ Scanning a QR code in payment apps (Zelle, Venmo, UPI) requests money FROM you. 
                   description,
                   style: const TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 12,
+                    fontSize: 13,
                     height: 1.4,
                   ),
                 ),
@@ -557,7 +557,7 @@ Scanning a QR code in payment apps (Zelle, Venmo, UPI) requests money FROM you. 
           Text(
             current['source'],
             style: const TextStyle(
-              fontSize: 11,
+              fontSize: 13,
               color: AppColors.textSecondary,
               fontWeight: FontWeight.bold,
             ),
@@ -598,7 +598,7 @@ Scanning a QR code in payment apps (Zelle, Venmo, UPI) requests money FROM you. 
                     size: 18,
                   ),
                   label: const Text(
-                    'SCAM',
+                    'Scam',
                     style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
@@ -616,13 +616,13 @@ Scanning a QR code in payment apps (Zelle, Venmo, UPI) requests money FROM you. 
                   onPressed: () => _answerChallenge(false),
                   icon: const Icon(
                     Icons.gpp_good,
-                    color: Colors.black,
+                    color: AppColors.onPrimary,
                     size: 18,
                   ),
                   label: const Text(
-                    'SAFE',
+                    'Safe',
                     style: TextStyle(
-                      color: Colors.black,
+                      color: AppColors.onPrimary,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -683,7 +683,7 @@ Scanning a QR code in payment apps (Zelle, Venmo, UPI) requests money FROM you. 
                     data.subtitle,
                     style: const TextStyle(
                       color: AppColors.textSecondary,
-                      fontSize: 12,
+                      fontSize: 13,
                     ),
                   ),
                 ],

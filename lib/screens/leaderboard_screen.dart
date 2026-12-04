@@ -119,10 +119,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: _scope == scope
-                        ? Colors.black
+                        ? AppColors.onPrimary
                         : AppColors.textSecondary,
                     fontWeight: FontWeight.w600,
-                    fontSize: 12.5,
+                    fontSize: 13,
                   ),
                 ),
               ),
@@ -148,7 +148,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         'Nothing you have scanned is ever shown here.',
         style: TextStyle(
           color: AppColors.textSecondary,
-          fontSize: 11,
+          fontSize: 13,
           height: 1.4,
         ),
       ),
@@ -201,7 +201,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    fontSize: 13.5,
+                    fontSize: 14,
                     color: entry.isYou
                         ? AppColors.primary
                         : AppColors.textPrimary,
@@ -212,7 +212,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   '${entry.badgesEarned} badge(s) · ${entry.streakDays}-day streak',
                   style: const TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 11,
+                    fontSize: 13,
                   ),
                 ),
               ],
@@ -285,7 +285,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: AppColors.textSecondary,
-              fontSize: 12.5,
+              fontSize: 13,
               height: 1.4,
             ),
           ),

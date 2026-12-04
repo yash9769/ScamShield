@@ -89,14 +89,14 @@ class _OfflineBannerState extends State<OfflineBanner>
             color: AppColors.warning.withValues(alpha: 0.9),
             child: const Row(
               children: [
-                Icon(Icons.wifi_off, color: Colors.black, size: 18),
+                Icon(Icons.wifi_off, color: AppColors.onPrimary, size: 18),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'You are offline. Some features require a network connection.',
                     style: TextStyle(
-                      color: Colors.black,
-                      fontSize: 12,
+                      color: AppColors.onPrimary,
+                      fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

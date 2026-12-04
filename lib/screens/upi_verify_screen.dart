@@ -218,7 +218,7 @@ class _UpiVerifyScreenState extends State<UpiVerifyScreen> {
                     v.body,
                     style: const TextStyle(
                       color: AppColors.textPrimary,
-                      fontSize: 12.5,
+                      fontSize: 13,
                       height: 1.45,
                     ),
                   ),
@@ -245,9 +245,9 @@ class _UpiVerifyScreenState extends State<UpiVerifyScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'YOU WOULD BE PAYING',
+            'You would be paying',
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 13,
               fontWeight: FontWeight.w700,
               color: AppColors.textSecondary,
               letterSpacing: 0,
@@ -308,7 +308,7 @@ class _UpiVerifyScreenState extends State<UpiVerifyScreen> {
         Text(
           label,
           style: const TextStyle(
-            fontSize: 10.5,
+            fontSize: 13,
             color: AppColors.textSecondary,
           ),
         ),
@@ -341,7 +341,7 @@ class _UpiVerifyScreenState extends State<UpiVerifyScreen> {
               SizedBox(width: 8),
               Text(
                 'Worth knowing',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
               ),
             ],
           ),
@@ -373,11 +373,11 @@ class _UpiVerifyScreenState extends State<UpiVerifyScreen> {
           height: 52,
           child: ElevatedButton.icon(
             onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.arrow_back, color: Colors.black, size: 18),
+            icon: const Icon(Icons.arrow_back, color: AppColors.onPrimary, size: 18),
             label: const Text(
               "Don't pay — go back",
               style: TextStyle(
-                color: Colors.black,
+                color: AppColors.onPrimary,
                 fontWeight: FontWeight.w600,
                 fontSize: 15,
               ),
@@ -427,7 +427,7 @@ class _UpiVerifyScreenState extends State<UpiVerifyScreen> {
             onPressed: _openPaymentApp,
             child: const Text(
               'I know this payee — open my UPI app',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
             ),
           )
         else
@@ -437,7 +437,7 @@ class _UpiVerifyScreenState extends State<UpiVerifyScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(
               color: AppColors.danger,
-              fontSize: 12,
+              fontSize: 13,
               height: 1.4,
             ),
           ),
@@ -475,7 +475,7 @@ class _Bullet extends StatelessWidget {
               text,
               style: const TextStyle(
                 color: AppColors.textSecondary,
-                fontSize: 12,
+                fontSize: 13,
                 height: 1.45,
               ),
             ),

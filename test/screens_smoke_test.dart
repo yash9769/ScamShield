@@ -7,7 +7,6 @@
 // with no server and no platform services.
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -36,6 +35,8 @@ import 'package:scamshield/screens/sim_lock_screen.dart';
 import 'package:scamshield/screens/simple_home_screen.dart';
 import 'package:scamshield/screens/trends_screen.dart';
 import 'package:scamshield/theme.dart';
+
+import 'support/app_fonts.dart';
 
 class _Case {
   final String name;
@@ -101,11 +102,7 @@ void main() {
   // wide) unless the app's real font is loaded, which reports overflows that
   // never happen on a phone.
   setUpAll(() async {
-    final inter = FontLoader('Inter');
-    for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
-      inter.addFont(rootBundle.load('assets/fonts/Inter-$weight.ttf'));
-    }
-    await inter.load();
+    await loadAppFonts();
   });
 
   for (final screen in _screens) {

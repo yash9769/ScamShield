@@ -78,7 +78,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.textPrimary,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Delete My Data?'),
         content: Text(
@@ -169,7 +169,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
               child: const Text(
                 'Understood',
                 style: TextStyle(
-                  color: Colors.black,
+                  color: AppColors.onPrimary,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -247,7 +247,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                     error!,
                     style: const TextStyle(
                       color: AppColors.danger,
-                      fontSize: 12,
+                      fontSize: 13,
                     ),
                   ),
                 ],
@@ -370,7 +370,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                     error!,
                     style: const TextStyle(
                       color: AppColors.danger,
-                      fontSize: 12,
+                      fontSize: 13,
                     ),
                   ),
                 ],
@@ -482,7 +482,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                                 'When off, only the on-device heuristic engine is used — scanning still works.',
                                 style: TextStyle(
                                   color: AppColors.textSecondary,
-                                  fontSize: 11.5,
+                                  fontSize: 13,
                                 ),
                               ),
                             ],
@@ -542,10 +542,10 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                         selectedColor: AppColors.primary,
                         labelStyle: TextStyle(
                           color: selected
-                              ? Colors.black
+                              ? AppColors.onPrimary
                               : AppColors.textSecondary,
                           fontWeight: FontWeight.bold,
-                          fontSize: 12,
+                          fontSize: 13,
                         ),
                         backgroundColor: AppColors.background,
                         onSelected: (_) => _setRetention(days),
@@ -582,7 +582,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                     'REQUIRES PRODUCT/LEGAL DECISION before production release.',
                     style: TextStyle(
                       color: AppColors.textSecondary,
-                      fontSize: 12,
+                      fontSize: 13,
                     ),
                   ),
                 ),
@@ -628,9 +628,9 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
   Widget _sectionHeader(String title) => Padding(
     padding: const EdgeInsets.only(bottom: 10, left: 4),
     child: Text(
-      title.toUpperCase(),
+      title,
       style: const TextStyle(
-        fontSize: 11,
+        fontSize: 13,
         fontWeight: FontWeight.bold,
         color: AppColors.textSecondary,
         letterSpacing: 0,
@@ -700,7 +700,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                       subtitle,
                       style: const TextStyle(
                         color: AppColors.textSecondary,
-                        fontSize: 11.5,
+                        fontSize: 13,
                       ),
                     ),
                   ],

@@ -128,9 +128,9 @@ class LocalizationService {
       'nav_profile': 'Profile',
 
       // Verdicts — the safety-critical strings
-      'verdict_safe': 'SAFE',
-      'verdict_suspicious': 'SUSPICIOUS',
-      'verdict_scam': 'SCAM',
+      'verdict_safe': 'Safe',
+      'verdict_suspicious': 'Suspicious',
+      'verdict_scam': 'Scam',
       'verdict_safe_detail': 'No known threats found',
       'verdict_suspicious_detail': 'Treat this with caution',
       'verdict_scam_detail': 'Do not reply, click, or pay',
@@ -144,7 +144,7 @@ class LocalizationService {
       'scan_analyzing': 'Analyzing…',
       'scan_clear': 'Clear',
       'scan_empty_input': 'Please enter some text or link to analyze.',
-      'scan_risk_score': 'Risk Score',
+      'scan_risk_score': 'Risk score',
       'scan_summary': 'Summary',
       'scan_factors': 'Why',
 
@@ -153,9 +153,9 @@ class LocalizationService {
       'feedback_privacy':
           'Only the verdict and a fingerprint of the text are '
           'sent — never the message itself.',
-      'feedback_correct': 'Correct',
-      'feedback_legit': "It's legitimate",
-      'feedback_was_scam': 'It was a scam',
+      'feedback_correct': 'Yes, this is right',
+      'feedback_legit': "No, it's genuine",
+      'feedback_was_scam': 'No, it was a scam',
       'feedback_thanks': 'Thanks — that helps improve the detection.',
 
       // Common
