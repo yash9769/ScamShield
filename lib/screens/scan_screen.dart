@@ -522,25 +522,37 @@ class _ScanScreenState extends State<ScanScreen>
             // sake. Only the result animates, because it is new information.
             _buildTabHeader(),
             const SizedBox(height: AppSpacing.lg),
-            _buildInputField(),
-            const SizedBox(height: AppSpacing.lg),
-            _buildActionButton(),
-            const SizedBox(height: AppSpacing.xxl),
-            if (_isAnalyzing) _buildAnalyzingWidget(),
-            if (_result != null && !_isAnalyzing)
-              Reveal(onChange: true, child: _buildResultCard()),
-            if (_result != null && !_isAnalyzing && _analyzedText != null) ...[
-              const SizedBox(height: AppSpacing.lg),
-              Reveal(onChange: true, child: _buildFeedbackSection()),
-            ],
-            if (_result != null && !_isAnalyzing && _reportableUrl != null) ...[
-              const SizedBox(height: AppSpacing.lg),
-              Reveal(onChange: true, child: _buildCommunitySection()),
-            ],
-            if (_result == null && !_isAnalyzing) ...[
-              _buildSamplePrompts(),
+            if (_activeTab == _appTab) ...[
+              _buildAppPanel(),
               const SizedBox(height: AppSpacing.xxxl),
               _buildMoreScans(),
+            ] else ...[
+              _buildInputField(),
+              const SizedBox(height: AppSpacing.lg),
+              _buildActionButton(),
+              const SizedBox(height: AppSpacing.xxl),
+              if (_isAnalyzing) _buildAnalyzingWidget(),
+              if (_result != null && !_isAnalyzing)
+                Reveal(onChange: true, child: _buildResultCard()),
+              if (_result != null &&
+                  !_isAnalyzing &&
+                  _analyzedText != null) ...[
+                const SizedBox(height: AppSpacing.lg),
+                Reveal(onChange: true, child: _buildFeedbackSection()),
+              ],
+              if (_result != null &&
+                  !_isAnalyzing &&
+                  _reportableUrl != null) ...[
+                const SizedBox(height: AppSpacing.lg),
+                Reveal(onChange: true, child: _buildCommunitySection()),
+              ],
+              if (_result == null && !_isAnalyzing) _buildSamplePrompts(),
+              // Stays after a result too: it used to vanish with the first
+              // check, taking the app, QR and email checks with it.
+              if (!_isAnalyzing) ...[
+                const SizedBox(height: AppSpacing.xxxl),
+                _buildMoreScans(),
+              ],
             ],
           ],
         ),
@@ -573,6 +585,9 @@ class _ScanScreenState extends State<ScanScreen>
           Expanded(child: _buildTabButton(1, 'Link', Icons.link_rounded)),
           Expanded(child: _buildTabButton(2, 'Voice', Icons.mic_none_rounded)),
           Expanded(child: _buildTabButton(3, 'Image', Icons.image_outlined)),
+          // Apps sit with the other things people get sent. Behind "More ways
+          // to check" at the foot of the page, people did not find them.
+          Expanded(child: _buildTabButton(4, 'App', Icons.android_rounded)),
         ],
       ),
     );
@@ -1083,7 +1098,10 @@ class _ScanScreenState extends State<ScanScreen>
   Widget _buildCommunitySection() {
     final reputation = _reputation;
     final (String text, Color color) = switch (reputation) {
-      null => ('Checking what other people reported...', AppColors.textSecondary),
+      null => (
+        'Checking what other people reported...',
+        AppColors.textSecondary,
+      ),
       _ when !reputation.checked => (
         'Could not reach the community reports right now.',
         AppColors.textSecondary,
@@ -1135,6 +1153,39 @@ class _ScanScreenState extends State<ScanScreen>
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(48),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static const _appTab = 4;
+
+  /// The App tab: apps are checked on their own screen, which has the full
+  /// report, so this explains what it is for and opens the file picker.
+  Widget _buildAppPanel() {
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Check an app before you install it', style: AppText.heading),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Scammers send fake bank, KYC and delivery apps as .apk files on '
+            'WhatsApp and SMS. Pick the file: ScamShield shows what it could '
+            'do on your phone and whether it matches known malware.',
+            style: AppText.bodyMuted,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          ElevatedButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const ApkScanScreen(pickOnOpen: true),
+              ),
+            ),
+            icon: const Icon(Icons.android_rounded, size: 20),
+            label: const Text('Choose an app file'),
           ),
         ],
       ),

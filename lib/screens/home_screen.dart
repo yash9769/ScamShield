@@ -23,6 +23,7 @@ import '../widgets/scan_now_bottom_sheet.dart';
 import '../widgets/ui_kit.dart';
 import '../services/user_profile_service.dart';
 import 'sim_lock_screen.dart';
+import 'apk_scan_screen.dart';
 import 'breach_screen.dart';
 import 'safe_vault_screen.dart';
 import 'history_screen.dart';
@@ -187,7 +188,8 @@ class _HomeScreenState extends State<HomeScreen> {
           button: true,
           label: 'Check a message, link or phone number for scams',
           child: ElevatedButton.icon(
-            onPressed: widget.onOpenScan ?? () => ScanNowBottomSheet.show(context),
+            onPressed:
+                widget.onOpenScan ?? () => ScanNowBottomSheet.show(context),
             icon: const Icon(Icons.shield_outlined, size: 22),
             label: const Text('Check a message'),
           ),
@@ -196,7 +198,7 @@ class _HomeScreenState extends State<HomeScreen> {
         OutlinedButton.icon(
           onPressed: () => ScanNowBottomSheet.show(context),
           icon: const Icon(Icons.qr_code_scanner_rounded, size: 22),
-          label: const Text('QR code, screenshot or file'),
+          label: const Text('QR code, app or file'),
         ),
       ],
     );
@@ -331,10 +333,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
-            Text(
-              label,
-              style: AppText.secondary,
-            ),
+            Text(label, style: AppText.secondary),
           ],
         );
       },
@@ -349,6 +348,17 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildTools(BuildContext context) {
     return AppListGroup(
       children: [
+        AppListRow(
+          icon: Icons.android_rounded,
+          title: 'Check an app before installing',
+          subtitle: 'An .apk file someone sent you',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const ApkScanScreen(pickOnOpen: true),
+            ),
+          ),
+        ),
         AppListRow(
           icon: Icons.local_police_outlined,
           title: 'Report a cybercrime',

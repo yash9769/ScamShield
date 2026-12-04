@@ -11,7 +11,16 @@ import '../theme.dart';
 import '../widgets/ui_kit.dart';
 
 class ApkScanScreen extends StatefulWidget {
-  const ApkScanScreen({super.key, this.initialReport, this.initialFileName});
+  const ApkScanScreen({
+    super.key,
+    this.initialReport,
+    this.initialFileName,
+    this.pickOnOpen = false,
+  });
+
+  /// Opens the file picker as soon as the screen shows, for entry points
+  /// whose button already said "choose an app file".
+  final bool pickOnOpen;
 
   /// Opens the screen on a finished report. Tests use it to draw a real
   /// server report: a widget test's fake clock stalls the file upload.
@@ -33,9 +42,9 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
   int _scanId = 0; // stale-result guard
 
   static const List<String> _scanStages = [
-    'Uploading & validating APK binary',
-    'Running static analysis (Androguard + YARA)',
-    'Synthesizing threat intelligence report',
+    'Reading the app file',
+    'Checking what it can do and its code (Androguard, YARA)',
+    'Looking it up against known malware',
   ];
   int _currentStageIndex = 0;
 
@@ -44,6 +53,11 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
     super.initState();
     _report = widget.initialReport;
     _fileName = widget.initialFileName;
+    if (widget.pickOnOpen && _report == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pickAndScanApk();
+      });
+    }
   }
 
   Future<void> _pickAndScanApk() async {
@@ -143,7 +157,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
               ),
               SizedBox(width: 16),
               Text(
-                'Static Analysis Pipeline',
+                'Checking the app',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 17,
@@ -233,7 +247,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
             ),
             const SizedBox(width: 10),
             const Text(
-              'APK Security Scanner',
+              'Check an app',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
             ),
           ],
@@ -308,19 +322,16 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
       ),
       child: Column(
         children: [
-          const Icon(
-            Icons.cloud_upload_outlined,
-            color: AppColors.primary,
-            size: 44,
-          ),
+          const Icon(Icons.android_rounded, color: AppColors.primary, size: 44),
           const SizedBox(height: 12),
           const Text(
-            'Select Android APK Binary',
+            'Check an app before you install it',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 6),
           const Text(
-            'Extract permissions, secrets, YARA signatures & OSINT metrics',
+            'Pick the .apk file. ScamShield shows what it could do on your '
+            'phone and whether it matches known malware.',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
           ),
@@ -332,7 +343,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
               color: AppColors.onPrimary,
             ),
             label: Text(
-              _fileName != null ? 'Select different APK' : 'Choose APK file',
+              _fileName != null ? 'Check another app' : 'Choose an app file',
               style: const TextStyle(
                 color: AppColors.onPrimary,
                 fontWeight: FontWeight.w600,

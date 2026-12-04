@@ -231,9 +231,9 @@ class _ScanNowBottomSheetState extends State<ScanNowBottomSheet> {
                   child: _buildOption(
                     icon: Icons.android_rounded,
                     color: AppColors.primary,
-                    title: 'Scan APK / App',
+                    title: 'An app (.apk file)',
                     subtitle:
-                        'Deep static analysis of an Android .apk — permissions, secrets, YARA & OSINT',
+                        'Before you install it: what it could do on your phone, and known malware',
                     onTap: _openApkScanner,
                   ),
                 ),
