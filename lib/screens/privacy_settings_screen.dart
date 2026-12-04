@@ -448,7 +448,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                 _tile(
                   Icons.hub_outlined,
                   'Third-Party Data Sharing',
-                  'Groq/Gemini, VirusTotal, Safe Browsing, XposedOrNot',
+                  'AI providers, VirusTotal, Safe Browsing, XposedOrNot',
                   onTap: () => _showThirdPartyInfo(context),
                 ),
               ]),
@@ -478,7 +478,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                               ),
                               const SizedBox(height: 2),
                               const Text(
-                                'When on, scan text may be sent to Groq/Gemini for a more accurate verdict. '
+                                'When on, scan text may be sent to an AI provider (Groq, NVIDIA, Cerebras or Gemini) for a more accurate verdict. '
                                 'When off, only the on-device heuristic engine is used — scanning still works.',
                                 style: TextStyle(
                                   color: AppColors.textSecondary,
@@ -604,7 +604,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
         title: const Text('Third-Party Data Sharing'),
         content: const SingleChildScrollView(
           child: Text(
-            '• Groq or Google Gemini — scan text you submit, for AI classification (whichever is configured server-side).\n\n'
+            '• Groq, NVIDIA, Cerebras or Google Gemini — scan text you submit, for AI classification. The server asks one at a time, only when its own rules are not already sure, and only the providers it has a key for.\n\n'
             '• VirusTotal — the SHA-256 hash of APK files you scan.\n\n'
             '• Google Safe Browsing — URLs found in scanned messages/APKs.\n\n'
             '• XposedOrNot — the email address you enter for breach lookup.\n\n'

@@ -8,16 +8,40 @@ androguard, trends, feedback and the rest work on any phone, run `server/` on a 
 1. Rotate your API keys first (the old ones were exposed). Use only the new ones below.
 2. render.com -> New -> Blueprint -> pick this GitHub repo. It reads `render.yaml`.
 3. In the service's Environment tab, paste your keys:
-   `VIRUSTOTAL_API_KEY`, `GOOGLE_SAFE_BROWSING_API_KEY`, `ABUSEIPDB_API_KEY`, `GEMINI_API_KEY` / `GROQ_API_KEY`.
+   `VIRUSTOTAL_API_KEY`, `GOOGLE_SAFE_BROWSING_API_KEY`, `ABUSEIPDB_API_KEY`, and any of the
+   free AI keys: `GROQ_API_KEY`, `NVIDIA_API_KEY`, `CEREBRAS_API_KEY`, `GEMINI_API_KEY`.
 4. Wait for the deploy, then open `https://<name>.onrender.com/selftest` in a browser.
    Each integration shows `ok: true/false` and why. Fix any `false` before building the APK.
+   Each AI provider has its own line (`ai_groq`, `ai_nvidia`, `ai_cerebras`, `ai_gemini`).
+
+### Getting the free AI keys
+
+All four are free and need no card. Set as many as you like: the server asks them in turn
+(Groq, NVIDIA, Cerebras, Gemini), so when one is busy the next answers.
+
+| Key | Where | Steps |
+|---|---|---|
+| `GROQ_API_KEY` | https://console.groq.com/keys | Sign in -> Create API Key -> copy (`gsk_...`). Also used for voice notes. |
+| `NVIDIA_API_KEY` | https://build.nvidia.com | Sign in -> open any model (e.g. Llama 3.3 70B) -> Get API Key -> copy (`nvapi-...`). |
+| `CEREBRAS_API_KEY` | https://cloud.cerebras.ai | Sign in -> API Keys -> copy (`csk-...`). |
+| `GEMINI_API_KEY` | https://aistudio.google.com/app/apikey | Create API key -> copy. Asked last: free-tier prompts may be used by Google. |
+
+How the server keeps within the free limits:
+- **Only when unsure.** When the built-in rules already score a message 65+ (a clear scam), no
+  AI is asked. `AI_MODE=always` asks every time; `AI_MODE=off` never does.
+- **Cache.** The same scam text with different numbers is answered from memory for 24 hours.
+  Nothing is written to disk, and digits are masked in cached explanations.
+- **Chain.** A provider that says "too many requests" is rested and the next one is used, all
+  within 7.5 seconds so the app (10 s timeout) never gives up first. If none answers, the
+  built-in rules answer.
 
 Free tier notes: the service sleeps after ~15 min idle, so the first request takes 30-60 s.
 Accounts/audit use local SQLite and reset on redeploy.
 
 Screenshots: the Docker image installs Tesseract, so image analysis reads the text in the
 picture (English and Hindi) with no key. Voice notes are transcribed with Groq Whisper, so
-they need `GROQ_API_KEY` (or a Gemini key). With neither, the server answers 503 and the app
+they need `GROQ_API_KEY` (or a Gemini key; NVIDIA and Cerebras keys do not transcribe). With
+neither, the server answers 503 and the app
 says the note could not be analysed. It never reports a recording it could not hear as safe.
 
 Google Safe Browsing: enable "Safe Browsing API" in the Google Cloud project that owns the key,

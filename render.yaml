@@ -18,6 +18,15 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
+      # More free AI providers, tried after Groq when it is busy. Optional.
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: CEREBRAS_API_KEY
+        sync: false
+      # smart = ask the AI only when the built-in rules are not already sure
+      # it is a scam (saves free-tier quota). always | off are the others.
+      - key: AI_MODE
+        value: smart
       - key: ADMIN_API_KEY
         generateValue: true
       - key: SESSION_SECRET_KEY

@@ -6,7 +6,8 @@ automated checks. The app talks to `server/` (not `backend/`, which the app reje
 ## The day before
 
 1. **Deploy `server/`** (see `DEPLOY_SERVER.md`) and set the keys you want to show:
-   `GROQ_API_KEY` (or `GEMINI_API_KEY`) for AI verdicts and voice notes, `VIRUSTOTAL_API_KEY`,
+   `GROQ_API_KEY` for AI verdicts and voice notes (add `NVIDIA_API_KEY` / `CEREBRAS_API_KEY` as
+   backups when Groq is busy; see DEPLOY_SERVER.md for where to get each), `VIRUSTOTAL_API_KEY`,
    `GOOGLE_SAFE_BROWSING_API_KEY`, `ABUSEIPDB_API_KEY`.
 2. Open `https://<name>.onrender.com/selftest`. Every integration you plan to show must say
    `"ok": true`. A `false` has its reason next to it.
@@ -33,7 +34,8 @@ automated checks. The app talks to `server/` (not `backend/`, which the app reje
 
 | Feature | Try this | Needs |
 |---|---|---|
-| Text scan, scam | `URGENT: Your SBI account is blocked. Share OTP 482913 with our agent immediately or your account will be closed.` | Works with no key (built-in engine); AI key adds the explanation |
+| Text scan, scam | `URGENT: Your SBI account is blocked. Share OTP 482913 with our agent immediately or your account will be closed.` | Works with no key: the rules are sure, so no AI is asked (`AI_MODE=always` to force it) |
+| Text scan, subtle scam | `Hi Ma, my phone fell in water. This is my new number, please send 5000 on GPay urgently, will explain` | An AI key: the rules alone are unsure about this kind |
 | Text scan, safe | `Hey, are we still on for lunch tomorrow at 1?` | none |
 | Link in a message | add `http://sbi-kyc-update.xyz` to the scam text | Safe Browsing / VirusTotal keys for live verdicts |
 | Screenshot scan | Image tab -> Gallery, pick a screenshot of a scam SMS | Tesseract (already in the server image) |
@@ -64,7 +66,7 @@ Run from the repository root.
 
     # Server (no keys or network needed)
     cd server && pip install -r requirements.txt && sudo apt-get install -y tesseract-ocr
-    python -m pytest test_server.py test_dpdp_privacy.py test_domain_intel.py test_media_and_routes.py test_accounts.py test_heuristic.py -q
+    python -m pytest test_server.py test_dpdp_privacy.py test_domain_intel.py test_media_and_routes.py test_accounts.py test_heuristic.py test_ai_providers.py -q
 
     # Server over real HTTP: dashboard login, audit-log redaction, every endpoint.
     # The rate-limit test floods /analyze on purpose, so it runs last.

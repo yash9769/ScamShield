@@ -249,29 +249,52 @@ def _normalize_indicator(indicator_type: str, value: str) -> str:
 MAX_APK_SIZE    = 100 * 1024 * 1024
 MAX_BATCH_FILES = 20
 
-# ── Groq (preferred) / Gemini SDK ─────────────────────────────────────────────
-GROQ_AVAILABLE   = False
+# ── AI providers ──────────────────────────────────────────────────────────────
+# Groq, NVIDIA, Cerebras and Gemini, tried in that order (AI_PROVIDER_ORDER).
+# See ai_providers.py for the chain, the verdict cache and the "only when
+# unsure" rule that keep the server inside the free tiers.
+import ai_providers  # noqa: E402
+
+GROQ_AVAILABLE   = _use_groq   # Groq also does voice-note transcription
 GEMINI_AVAILABLE = False
 gemini_client    = None
+genai_types      = None
 
-GROQ_MODELS   = ["llama-3.3-70b-versatile", "llama-3.1-70b-versatile", "llama-3.1-8b-instant"]
-GEMINI_MODELS = ["gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash"]
-
-if _use_groq:
-    GROQ_AVAILABLE = True
-    logger.info("[ScamShield] Groq AI ready.")
-else:
+_gemini_key = GEMINI_API_KEY if GEMINI_API_KEY and not GEMINI_API_KEY.startswith("gsk_") else ""
+if _gemini_key:
     try:
         from google import genai
         from google.genai import types as genai_types
-        if GEMINI_API_KEY:
-            gemini_client    = genai.Client(api_key=GEMINI_API_KEY)
-            GEMINI_AVAILABLE = True
-            logger.info("[ScamShield] Gemini AI ready.")
-        else:
-            logger.warning("[ScamShield] No GEMINI_API_KEY or GROQ_API_KEY — heuristic-only mode.")
+        gemini_client    = genai.Client(api_key=_gemini_key)
+        GEMINI_AVAILABLE = True
     except ImportError:
-        logger.warning("[ScamShield] google-genai not installed.")
+        logger.warning("[ScamShield] google-genai not installed; Gemini disabled.")
+
+GEMINI_MODELS = ai_providers._env_list("GEMINI_MODELS", "gemini-2.0-flash,gemini-2.0-flash-lite")
+
+
+async def _gemini_call(model: str, system: str, user: str, timeout: float) -> str:
+    resp = await asyncio.to_thread(
+        gemini_client.models.generate_content,
+        model=model,
+        contents=user,
+        config=genai_types.GenerateContentConfig(
+            system_instruction=system,
+            response_mime_type="application/json",
+            temperature=0.1,
+        ),
+    )
+    return resp.text or ""
+
+
+AI_PROVIDERS = ai_providers.build_providers(gemini_call=_gemini_call if gemini_client else None)
+AI_CACHE     = ai_providers.default_cache()
+AI_AVAILABLE = any(p.configured for p in AI_PROVIDERS)
+if AI_AVAILABLE:
+    logger.info("[ScamShield] AI providers: %s (mode: %s)",
+                ", ".join(p.label for p in AI_PROVIDERS if p.configured), ai_providers.ai_mode())
+else:
+    logger.warning("[ScamShield] No AI key set (GROQ/NVIDIA/CEREBRAS/GEMINI) — rule engine only.")
 
 # ── Androguard ─────────────────────────────────────────────────────────────────
 try:
@@ -524,81 +547,68 @@ def extract_json(text: str) -> dict:
         return json.loads(m.group(0))
     raise ValueError(f"No JSON in response: {text[:200]}")
 
-# ── Groq AI analysis ──────────────────────────────────────────────────────────────────────────────────
-import httpx as _httpx
-
-async def analyze_with_groq(text: str) -> Optional[AnalysisResult]:
-    if not GROQ_AVAILABLE:
-        return None
-    for model in GROQ_MODELS:
-        try:
-            async with _httpx.AsyncClient(timeout=15.0) as client:
-                resp = await client.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {_groq_key}",
-                        "Content-Type": "application/json",
-                    },
-                    json={
-                        "model": model,
-                        "messages": [
-                            {"role": "system", "content": SYSTEM_PROMPT},
-                            {"role": "user", "content": f"Analyse this for scam indicators:\n\n{text}"},
-                        ],
-                        "temperature": 0.1,
-                        "response_format": {"type": "json_object"},
-                        "max_tokens": 1024,
-                    },
-                )
-            resp.raise_for_status()
-            raw = resp.json()["choices"][0]["message"]["content"]
-            data = extract_json(raw)
-            data["riskScore"] = max(0, min(100, int(data.get("riskScore", 0))))
-            data["aiPowered"] = True
-            valid = {c.value for c in IconCategory}
-            for r in data.get("reasons", []):
-                if r.get("iconCategory") not in valid:
-                    r["iconCategory"] = "suspicious"
-            logger.info(f"Groq {model} succeeded")
-            return AnalysisResult(**data)
-        except Exception as e:
-            logger.warning(f"Groq {model} failed: {str(e)[:120]}")
+# ── AI analysis pipeline ──────────────────────────────────────────────────────
+def _ai_data_to_result(data: dict) -> AnalysisResult:
+    """Validates a model's JSON into an AnalysisResult. Raises on anything that
+    does not fit, so the chain moves on to the next provider."""
+    data = dict(data)
+    data["riskScore"] = max(0, min(100, int(data.get("riskScore", 0))))
+    data["aiPowered"] = True
+    valid = {c.value for c in IconCategory}
+    reasons = []
+    for r in data.get("reasons") or []:
+        if not isinstance(r, dict):
             continue
-    logger.warning("All Groq models failed — heuristic fallback.")
-    return None
-
-# ── Gemini AI analysis ──────────────────────────────────────────────────────────────────────────────────
-async def analyze_with_gemini(text: str) -> Optional[AnalysisResult]:
-    if not gemini_client:
-        return None
-    for model in GEMINI_MODELS:
+        r = dict(r)
+        if r.get("iconCategory") not in valid:
+            r["iconCategory"] = "suspicious"
         try:
-            resp = await asyncio.to_thread(
-                gemini_client.models.generate_content,
-                model=model,
-                contents=f"Analyse this for scam indicators:\n\n{text}",
-                config=genai_types.GenerateContentConfig(
-                    system_instruction=SYSTEM_PROMPT,
-                    response_mime_type="application/json",
-                    temperature=0.1,
-                ),
-            )
-            data = extract_json(resp.text)
-            data["riskScore"] = max(0, min(100, int(data.get("riskScore", 0))))
-            data["aiPowered"] = True
-            valid = {c.value for c in IconCategory}
-            for r in data.get("reasons", []):
-                if r.get("iconCategory") not in valid:
-                    r["iconCategory"] = "suspicious"
-            return AnalysisResult(**data)
-        except Exception as e:
-            err = str(e)
-            logger.warning(f"Gemini {model} failed: {err[:120]}")
-            if any(x in err.upper() for x in ["RESOURCE_EXHAUSTED", "QUOTA", "NOT_FOUND", "404"]):
-                continue
-            return None
-    logger.warning("All Gemini models failed — heuristic fallback.")
-    return None
+            r["scoreContribution"] = max(0, min(100, int(r.get("scoreContribution", 0))))
+        except (TypeError, ValueError):
+            r["scoreContribution"] = 0
+        reasons.append(r)
+    data["reasons"] = reasons
+    # The score decides the label, not the model's own word for it, so the
+    # bands in the prompt are what the user actually sees.
+    score = data["riskScore"]
+    data["classification"] = "scam" if score >= 65 else "suspicious" if score >= 30 else "safe"
+    return AnalysisResult(**data)
+
+
+def _parse_ai_reply(raw: str) -> dict:
+    return _ai_data_to_result(extract_json(raw)).model_dump(mode="json")
+
+
+AI_CHAIN = ai_providers.AIChain(
+    AI_PROVIDERS,
+    SYSTEM_PROMPT,
+    _parse_ai_reply,
+    budget_seconds=ai_providers.default_budget(),
+)
+
+
+async def analyze_text(text: str) -> AnalysisResult:
+    """The one verdict pipeline behind /analyze, /analyze-voice and
+    /analyze-image: rules first, then the cache, then the AI chain only when
+    the rules are not already sure, and the rules' answer if no AI can help."""
+    rules = heuristic_analyze(text)
+    if not AI_CHAIN.configured or not ai_providers.needs_ai(rules.riskScore):
+        return rules
+
+    key = ai_providers.cache_key(text)
+    cached = AI_CACHE.get(key)
+    if cached is not None:
+        return AnalysisResult(**cached)
+
+    outcome = await AI_CHAIN.analyze(text)
+    if outcome.data is None:
+        if outcome.tried:
+            logger.warning("AI chain gave no verdict (tried %s); using rules.", ", ".join(outcome.tried))
+        return rules
+    logger.info("AI verdict from %s:%s", outcome.provider, outcome.model)
+    AI_CACHE.put(key, outcome.data)
+    return AnalysisResult(**outcome.data)
+
 
 # ── Heuristic fallback (comprehensive keyword engine) ─────────────────────────
 FINANCIAL_KW = [
@@ -1301,17 +1311,20 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
 async def root():
     return {
         "status": "ok", "service": "ScamShield API", "version": "3.0.0",
-        "gemini_available":    GEMINI_AVAILABLE,
+        "gemini_available":    AI_AVAILABLE,
         "virustotal":          bool(VIRUSTOTAL_API_KEY),
         "safe_browsing":       bool(GOOGLE_SAFE_BROWSING_KEY),
         "abuseipdb":           bool(ABUSEIPDB_API_KEY),
         "domain_intel":        True,  # crt.sh + RDAP — always available, no API key
         "androguard":          ANDROGUARD_AVAILABLE,
         "yara":                YARA_AVAILABLE,
+        # Which AI providers have a key; /selftest says whether each works.
+        **{f"ai_{p.name}": p.configured for p in AI_PROVIDERS},
     }
 
 @app.get("/selftest")
-async def selftest():
+@limiter.limit("6/minute")
+async def selftest(request: Request):
     """Live check of each third-party integration with a harmless known probe.
 
     GET / only says whether a key is set; this says whether the key actually
@@ -1320,10 +1333,11 @@ async def selftest():
     ever returned.
     """
     eicar_sha256 = "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
-    vt, gsb, abuse = await asyncio.gather(
+    vt, gsb, abuse, ai = await asyncio.gather(
         vt_lookup_hash(eicar_sha256),
         gsb_lookup_urls(["http://testsafebrowsing.appspot.com/s/malware.html"]),
         abuseipdb_lookup("8.8.8.8"),
+        AI_CHAIN.probe(),
     )
     g = gsb[0] if gsb else {"checked": False, "note": "no result"}
     return {
@@ -1334,8 +1348,14 @@ async def selftest():
                        "detail": "Installed." if ANDROGUARD_AVAILABLE else "androguard is not installed on the server."},
         "yara": {"ok": YARA_AVAILABLE,
                  "detail": "Installed." if YARA_AVAILABLE else "yara-python is not installed on the server."},
-        "gemini_available": {"ok": bool(GEMINI_AVAILABLE),
-                             "detail": "AI key loaded." if GEMINI_AVAILABLE else "No working Gemini key; using the built-in engine."},
+        # Kept under its old name for apps that already read it: true when
+        # any AI provider answered.
+        "gemini_available": {
+            "ok": any(v["ok"] for v in ai.values()),
+            "detail": ", ".join(f"{k[3:]}: {'ok' if v['ok'] else 'no'}" for k, v in ai.items())
+                      + f". Mode: {ai_providers.ai_mode()}.",
+        },
+        **ai,
     }
 
 @app.get("/health")
@@ -1352,8 +1372,7 @@ async def analyze_message(request: Request, body: AnalysisRequest):
             reasons=[DetectionReason(label="No Content", description="No message provided.",
                                      scoreContribution=0, iconCategory=IconCategory.safe)],
             summary="No content provided.", aiPowered=False)
-    ai = await analyze_with_groq(text) or await analyze_with_gemini(text)
-    res = ai if ai else heuristic_analyze(text)
+    res = await analyze_text(text)
     log_audit_event("text", text[:100], res.riskScore, res.classification.value)
     return res
 
@@ -1392,7 +1411,7 @@ async def transcribe_audio(contents: bytes, filename: str) -> Optional[str]:
     if GROQ_AVAILABLE:
         for model in ("whisper-large-v3-turbo", "whisper-large-v3"):
             try:
-                async with _httpx.AsyncClient(timeout=60.0) as client:
+                async with httpx.AsyncClient(timeout=60.0) as client:
                     resp = await client.post(
                         "https://api.groq.com/openai/v1/audio/transcriptions",
                         headers={"Authorization": f"Bearer {_groq_key}"},
@@ -1436,7 +1455,7 @@ async def analyze_voice(request: Request, file: UploadFile = File(...)):
         raise HTTPException(422, "No speech was detected in this recording.")
 
     text = transcript[:MAX_TEXT_LENGTH]
-    result = await analyze_with_groq(text) or await analyze_with_gemini(text) or heuristic_analyze(text)
+    result = await analyze_text(text)
     log_audit_event("voice", file.filename or "voice_note.wav", result.riskScore, result.classification.value)
     return result
 
@@ -1487,7 +1506,7 @@ async def analyze_image(request: Request, file: UploadFile = File(...)):
     if len(text) < 3:
         raise HTTPException(422, "No readable text was found in this image.")
 
-    result = await analyze_with_groq(text) or await analyze_with_gemini(text) or heuristic_analyze(text)
+    result = await analyze_text(text)
     log_audit_event("image", file.filename or "screenshot.png", result.riskScore, result.classification.value)
     return result
 
@@ -1923,7 +1942,7 @@ async def stats():
     return {
         "total_scans_cached":  len(_SCAN_CACHE),
         "total_audit_events":  audit_count,
-        "gemini_available":    GEMINI_AVAILABLE,
+        "gemini_available":    AI_AVAILABLE,
         "yara_rules_loaded":   get_yara_rules() is not None,
         "virustotal":          bool(VIRUSTOTAL_API_KEY),
         "safe_browsing":       bool(GOOGLE_SAFE_BROWSING_KEY),
