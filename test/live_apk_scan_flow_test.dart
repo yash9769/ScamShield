@@ -107,9 +107,14 @@ void main() {
         'server',
         reason: 'the server answered: ${_report!['fallback_reason']}',
       );
-      final reportShown = find.text('Android analysis').evaluate().isNotEmpty;
+      final reportShown = find.text('Safety checks').evaluate().isNotEmpty;
+      // The technical record is folded until asked for.
+      expect(find.text('How the score adds up'), findsNothing);
+      await tester.ensureVisible(find.text('Technical details'));
+      await tester.tap(find.text('Technical details'));
+      await tester.pump(const Duration(milliseconds: 300));
       final breakdownShown = find
-          .text('Risk score breakdown')
+          .text('How the score adds up')
           .evaluate()
           .isNotEmpty;
       final onScreen = [
