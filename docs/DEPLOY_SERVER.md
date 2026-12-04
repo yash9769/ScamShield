@@ -22,9 +22,12 @@ All four are free and need no card. Set as many as you like: the server asks the
 | Key | Where | Steps |
 |---|---|---|
 | `GROQ_API_KEY` | https://console.groq.com/keys | Sign in -> Create API Key -> copy (`gsk_...`). Also used for voice notes. |
-| `NVIDIA_API_KEY` | https://build.nvidia.com | Sign in -> open any model (e.g. Llama 3.3 70B) -> Get API Key -> copy (`nvapi-...`). |
+| `NVIDIA_API_KEY` | https://build.nvidia.com | Sign in -> open any model (e.g. gpt-oss-120b) -> Get API Key -> copy (`nvapi-...`). |
 | `CEREBRAS_API_KEY` | https://cloud.cerebras.ai | Sign in -> API Keys -> copy (`csk-...`). |
 | `GEMINI_API_KEY` | https://aistudio.google.com/app/apikey | Create API key -> copy. Asked last: free-tier prompts may be used by Google. |
+
+All three of the first services run OpenAI's open-weight model gpt-oss-120b. Groq's free tier
+allows about 1,000 checks a day and 12 a minute (8,000 tokens a minute; one check is about 650).
 
 How the server keeps within the free limits:
 - **Only when unsure.** When the built-in rules already score a message 65+ (a clear scam), no

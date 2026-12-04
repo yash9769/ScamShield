@@ -40,6 +40,22 @@ import httpx
 logger = logging.getLogger("scamshield.ai")
 
 
+# Default models, best first. The free catalogues change often (Groq and
+# Cerebras retired Llama 3.3 and 3.1 in 2026; Google shut Gemini 2.0 Flash), so
+# each list can be replaced with GROQ_MODELS, NVIDIA_MODELS, CEREBRAS_MODELS or
+# GEMINI_MODELS. A model a provider no longer serves is skipped for an hour.
+DEFAULT_MODELS = {
+    "groq": "openai/gpt-oss-120b,qwen/qwen3.8-27b",
+    "nvidia": "openai/gpt-oss-120b,meta/llama-3.3-70b-instruct",
+    "cerebras": "gpt-oss-120b",
+    "gemini": "gemini-2.5-flash,gemini-2.5-flash-lite",
+}
+
+
+def models_for(provider: str) -> list[str]:
+    return _env_list(f"{provider.upper()}_MODELS", DEFAULT_MODELS[provider])
+
+
 def _env_list(name: str, default: str) -> list[str]:
     raw = os.getenv(name, "").strip() or default
     return [p.strip() for p in raw.split(",") if p.strip()]
@@ -126,12 +142,19 @@ async def _openai_chat(
         "temperature": 0.1,
         "max_tokens": max_tokens,
     }
-    use_json = provider.json_mode
+    # Optional settings a model may refuse with a 400; the retry drops them.
+    extras: dict[str, Any] = {}
+    if provider.json_mode:
+        extras["response_format"] = {"type": "json_object"}
+    if "gpt-oss" in model:
+        # gpt-oss reasons before it answers. "low" is about three times faster
+        # than the default, uses a third of the tokens, and judged the test
+        # messages the same way.
+        extras["reasoning_effort"] = "low"
     for attempt in range(2):
-        if use_json:
-            body["response_format"] = {"type": "json_object"}
-        else:
-            body.pop("response_format", None)
+        for k in ("response_format", "reasoning_effort"):
+            body.pop(k, None)
+        body.update(extras)
         try:
             resp = await client.post(
                 f"{provider.base_url}/chat/completions",
@@ -149,9 +172,10 @@ async def _openai_chat(
                 return resp.json()["choices"][0]["message"]["content"] or ""
             except (KeyError, IndexError, ValueError, TypeError):
                 raise ProviderError("unreadable reply", rest_for=0)
-        if resp.status_code == 400 and use_json and attempt == 0:
-            # Some models reject JSON mode; the prompt still asks for JSON.
-            use_json = False
+        if resp.status_code == 400 and extras and attempt == 0:
+            # Some models reject JSON mode or the reasoning setting; the prompt
+            # still asks for JSON, so try once more without them.
+            extras = {}
             continue
         if resp.status_code == 429:
             raise ProviderError("rate limited (429)", rest_for=_retry_after(resp, 60))
@@ -162,7 +186,7 @@ async def _openai_chat(
         if resp.status_code >= 500:
             raise ProviderError(f"server error ({resp.status_code})", rest_for=30)
         raise ProviderError(f"HTTP {resp.status_code}", model_gone=resp.status_code == 400)
-    raise ProviderError("JSON mode refused", model_gone=True)
+    raise ProviderError("request refused", model_gone=True)
 
 
 def build_providers(gemini_call=None) -> list[Provider]:
@@ -179,14 +203,14 @@ def build_providers(gemini_call=None) -> list[Provider]:
             label="Groq",
             base_url="https://api.groq.com/openai/v1",
             api_key=groq_key,
-            models=_env_list("GROQ_MODELS", "llama-3.3-70b-versatile,llama-3.1-8b-instant"),
+            models=models_for("groq"),
         ),
         "nvidia": Provider(
             name="nvidia",
             label="NVIDIA",
             base_url="https://integrate.api.nvidia.com/v1",
             api_key=os.getenv("NVIDIA_API_KEY", "").strip(),
-            models=_env_list("NVIDIA_MODELS", "meta/llama-3.3-70b-instruct,meta/llama-3.1-8b-instruct"),
+            models=models_for("nvidia"),
             # NVIDIA's hosted models do not all accept JSON mode.
             json_mode=False,
         ),
@@ -195,12 +219,12 @@ def build_providers(gemini_call=None) -> list[Provider]:
             label="Cerebras",
             base_url="https://api.cerebras.ai/v1",
             api_key=os.getenv("CEREBRAS_API_KEY", "").strip(),
-            models=_env_list("CEREBRAS_MODELS", "llama-3.3-70b,llama3.1-8b"),
+            models=models_for("cerebras"),
         ),
         "gemini": Provider(
             name="gemini",
             label="Gemini",
-            models=_env_list("GEMINI_MODELS", "gemini-2.0-flash,gemini-2.0-flash-lite"),
+            models=models_for("gemini"),
             call=gemini_call,
         ),
     }
@@ -272,6 +296,9 @@ class ChainResult:
     provider: str = ""
     model: str = ""
     tried: list[str] = field(default_factory=list)
+
+
+PROBE_MESSAGE = "Reminder: your library book is due back on Friday."
 
 
 class AIChain:
@@ -367,10 +394,14 @@ class AIChain:
                     continue
                 model = p.models[0]
                 try:
-                    raw = await self._ask(client, p, model,
-                                          'Reply with exactly this JSON: {"ok": true}', 8.0)
-                    ok = "ok" in raw.lower()
-                    out[key] = {"ok": ok, "detail": f"{model} answered." if ok else f"{model} replied oddly."}
+                    # A harmless message through the real prompt: the check
+                    # passes only if the reply is a verdict the app can show.
+                    raw = await self._ask(client, p, model, PROBE_MESSAGE, 8.0)
+                    try:
+                        self.parse(raw)
+                        out[key] = {"ok": True, "detail": f"{model} answered."}
+                    except Exception:
+                        out[key] = {"ok": False, "detail": f"{model} replied, but not with a verdict."}
                 except ProviderError as e:
                     out[key] = {"ok": False, "detail": f"{model}: {e}"}
                 except Exception as e:

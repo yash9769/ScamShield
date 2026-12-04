@@ -121,6 +121,48 @@ def test_json_mode_refusal_is_retried_without_it():
     assert "response_format" in bodies[0] and "response_format" not in bodies[1]
 
 
+def test_gpt_oss_is_asked_for_low_reasoning_and_the_retry_drops_it():
+    bodies = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        bodies.append(body)
+        if "reasoning_effort" in body:
+            return httpx.Response(400, json={"error": "unknown parameter"})
+        return _ok()
+
+    result = run(_chain([_provider("groq", models=("openai/gpt-oss-120b",))], handler).analyze("x"))
+    assert result.data is not None
+    assert bodies[0]["reasoning_effort"] == "low" and "response_format" in bodies[0]
+    assert "reasoning_effort" not in bodies[1] and "response_format" not in bodies[1]
+
+
+def test_other_models_are_not_sent_a_reasoning_setting():
+    bodies = []
+
+    def handler(request):
+        bodies.append(json.loads(request.content))
+        return _ok()
+
+    run(_chain([_provider("groq", models=("qwen/qwen3.8-27b",))], handler).analyze("x"))
+    assert "reasoning_effort" not in bodies[0]
+
+
+def test_default_models_are_ones_the_free_tiers_still_serve(monkeypatch):
+    for name in ("GROQ", "NVIDIA", "CEREBRAS", "GEMINI"):
+        monkeypatch.delenv(f"{name}_MODELS", raising=False)
+    models = {p.name: p.models for p in ap.build_providers(gemini_call=lambda *a: None)}
+    assert models["groq"][0] == "openai/gpt-oss-120b"
+    assert models["nvidia"][0] == "openai/gpt-oss-120b"
+    assert models["cerebras"] == ["gpt-oss-120b"]
+    assert models["gemini"][0] == "gemini-2.5-flash"
+    retired = ("llama-3.3-70b-versatile", "llama-3.1-8b-instant", "llama3.1-8b", "gemini-2.0-flash")
+    assert not any(m in retired for ms in models.values() for m in ms)
+
+    monkeypatch.setenv("GROQ_MODELS", "a, b")
+    assert ap.models_for("groq") == ["a", "b"]
+
+
 def test_nvidia_is_not_sent_json_mode():
     bodies = []
 
@@ -201,11 +243,16 @@ def test_provider_order_and_keys_come_from_the_environment(monkeypatch):
 
 def test_probe_reports_each_provider_without_leaking_keys():
     out = run(_chain([_provider("groq", key="secret-key"), _provider("nvidia", key="")],
-                     lambda r: httpx.Response(200, json={"choices": [{"message": {"content": '{"ok": true}'}}]})
-                     ).probe())
+                     lambda r: _ok()).probe())
     assert out["ai_groq"]["ok"] is True
     assert out["ai_nvidia"] == {"ok": False, "detail": "No Nvidia key set on the server."}
     assert "secret-key" not in json.dumps(out)
+
+
+def test_probe_fails_a_provider_whose_reply_is_not_a_verdict():
+    out = run(_chain([_provider("groq")], lambda r: httpx.Response(
+        200, json={"choices": [{"message": {"content": '{"ok": true}'}}]})).probe())
+    assert out["ai_groq"]["ok"] is False
 
 
 # ── The cache ────────────────────────────────────────────────────────────────

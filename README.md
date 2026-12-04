@@ -417,8 +417,8 @@ ScamShield uses zero custom ML model weights. It acts as an orchestrator combini
 - **Processing:** Concurrently fires:
   - Heuristic Regex & Keyword Matcher (financial terms, urgency keywords, shortened URLs, OTP structures).
   - OSINT checkers (VirusTotal, Google Safe Browsing, AbuseIPDB, WHOIS domain registers).
-  - LLM Completion client (calls Gemini or Groq Llama depending on key presence).
-- **Model:** Gemini-2.0-flash / Gemini-2.5-flash OR Groq `llama-3.3-70b-versatile` / `llama-3.1-70b-versatile`.
+  - LLM chain (Groq, then NVIDIA, then Cerebras, then Gemini, for whichever keys are set), asked only when the rules are not already sure.
+- **Model:** OpenAI's open-weight `gpt-oss-120b` on Groq, NVIDIA and Cerebras; `gemini-2.5-flash` on Gemini. See `server/ai_providers.py`.
 - **Output:** Unified verdict (safe, suspicious, scam), a risk score (0-100), categorization labels, and specific reasons.
 - **Where Used:** Renders on Scan screen; saved to SQLite history.
 

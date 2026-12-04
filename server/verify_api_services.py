@@ -32,7 +32,7 @@ async def test_gemini():
         from google import genai
         client = genai.Client(api_key=GEMINI_API_KEY)
         response = client.models.generate_content(
-            model="gemini-2.0-flash",
+            model="gemini-2.5-flash",
             contents="Say 'Gemini OK'",
         )
         print(f"    └─ Gemini API Response SUCCESS: '{response.text.strip()}'")
@@ -52,9 +52,10 @@ async def test_groq():
                 "https://api.groq.com/openai/v1/chat/completions",
                 headers={"Authorization": f"Bearer {_groq_key}", "Content-Type": "application/json"},
                 json={
-                    "model": "llama-3.3-70b-versatile",
+                    "model": "openai/gpt-oss-120b",
                     "messages": [{"role": "user", "content": "Say 'Groq OK'"}],
-                    "max_tokens": 10,
+                    "max_tokens": 200,
+                    "reasoning_effort": "low",
                 },
             )
         r.raise_for_status()

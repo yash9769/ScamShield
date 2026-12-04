@@ -270,7 +270,7 @@ if _gemini_key:
     except ImportError:
         logger.warning("[ScamShield] google-genai not installed; Gemini disabled.")
 
-GEMINI_MODELS = ai_providers._env_list("GEMINI_MODELS", "gemini-2.0-flash,gemini-2.0-flash-lite")
+GEMINI_MODELS = ai_providers.models_for("gemini")
 
 
 async def _gemini_call(model: str, system: str, user: str, timeout: float) -> str:
@@ -498,7 +498,7 @@ class VerdictAccuracyResponse(BaseModel):
     accuracy_percent: float
     by_classification: dict
 
-# ── Gemini prompt ──────────────────────────────────────────────────────────────
+# ── AI prompt (every provider) ──────────────────────────────────────────────────────────────
 SYSTEM_PROMPT = """You are ScamShield, an elite cybersecurity AI specialising in scam, phishing, and fraud detection.
 
 Analyse the message and return ONLY a JSON object with this exact structure:
@@ -526,6 +526,17 @@ Detect: financial lures (bank/OTP/KYC/UPI/PIN/CVV), urgency/pressure tactics, pr
 phishing links (shortened URLs, look-alike domains), authority impersonation (IRS/RBI/police/Microsoft),
 psychological manipulation, OTP sharing requests, investment/job fraud, romance scams,
 delivery fee fraud, fake order confirmation, credential harvesting.
+
+How to judge:
+- A scam asks the reader to DO something risky: open a link, call or reply to a number, share an
+  OTP/PIN/CVV/password, pay a fee, send money, install an app, or move to another chat. Judge the
+  message by what it asks the reader to do and who it claims to be.
+- Genuine bank, delivery, tax and shopping messages also mention OTPs, refunds, debits and orders.
+  A message that only informs, that tells the reader NOT to share an OTP, or that gives an OTP to
+  show the delivery agent at the door, is normally safe.
+- A money request from someone who seems to know the reader is suspicious (30-64), not a scam,
+  unless it also shows scam signs such as a new number, an emergency, secrecy or pressure.
+- A date or the word "today" alone is not urgency.
 
 Be specific — quote exact phrases from the message. If safe, explain why.
 Return ONLY raw JSON — no markdown, no explanation text."""
