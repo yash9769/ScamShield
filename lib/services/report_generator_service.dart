@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../data/models/scan_record.dart';
 import 'apk_analyzer_service.dart';
+import 'apk_report_text.dart';
 import 'osint_service.dart';
 import 'scam_detector.dart';
 
@@ -222,7 +223,23 @@ class ReportGeneratorService {
 
   /// Full deep-scan APK security audit (Androguard + YARA + Secrets + OSINT),
   /// used by the dedicated APK Scan screen's "Export Security Audit PDF".
+  /// The APK report as a PDF: the answer first (verdict, why, what the app
+  /// could do, the safety checks), then the technical record as an appendix.
+  /// Reads the same plain wording as the screen ([ApkReportText]).
   static Future<String> generatePdf(
+    Map<String, dynamic> report, {
+    String fileName = 'scan.apk',
+  }) async {
+    final bytes = await apkPdfBytes(report, fileName: fileName);
+    final output = await getTemporaryDirectory();
+    final file = File(
+      '${output.path}/ScamShield_AppReport_${DateTime.now().millisecondsSinceEpoch}.pdf',
+    );
+    await file.writeAsBytes(bytes);
+    return file.path;
+  }
+
+  static Future<List<int>> apkPdfBytes(
     Map<String, dynamic> report, {
     String fileName = 'scan.apk',
   }) async {
@@ -230,17 +247,9 @@ class ReportGeneratorService {
 
     final fileInfo = report['file_info'] as Map<String, dynamic>? ?? {};
     final risk = report['risk'] as Map<String, dynamic>? ?? {};
-    final aiExplanation =
-        report['ai_explanation'] as String? ?? 'Analysis complete.';
-
     final level = (risk['level'] as String? ?? 'UNKNOWN').toUpperCase();
-    final score = risk['score'] as int? ?? 0;
-    final riskDetails =
-        (risk['details'] as List<dynamic>?)
-            ?.map((e) => e.toString())
-            .toList() ??
-        [];
-    final riskBreakdown =
+    final score = (risk['score'] as num?)?.toInt() ?? 0;
+    final breakdown =
         (risk['breakdown'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ??
         [];
 
@@ -250,13 +259,8 @@ class ReportGeneratorService {
             ?.map((e) => e.toString())
             .toList() ??
         [];
-    final dangerousPerms =
-        (androguard['dangerous_permissions'] as List<dynamic>?)
-            ?.map((e) => e.toString().toUpperCase())
-            .toSet() ??
-        {};
+    final risky = ApkReportText.riskyPermissions(report).toSet();
     final packageName = androguard['package_name'] as String? ?? 'Unknown';
-    final androguardStatus = androguard['status'] as String? ?? 'unavailable';
     final certificates =
         (androguard['certificates'] as List<dynamic>?)
             ?.cast<Map<String, dynamic>>() ??
@@ -270,31 +274,16 @@ class ReportGeneratorService {
             .toList() ??
         [];
 
-    final yara = report['yara'] as Map<String, dynamic>? ?? {};
-    final yaraMatches =
-        (yara['matches'] as List<dynamic>?)
-            ?.map((e) => e.toString())
-            .toList() ??
-        [];
-
-    final osint = report['osint'] as Map<String, dynamic>? ?? {};
-    final vt = osint['virustotal'] as Map<String, dynamic>? ?? {};
-    final vtChecked = vt['checked'] as bool? ?? false;
-    final vtMalicious = vt['malicious'] as int? ?? 0;
-    final vtSuspicious = vt['suspicious'] as int? ?? 0;
-    final vtNote = vt['note'] as String? ?? 'Not available.';
-
-    final sb = osint['safe_browsing'] as Map<String, dynamic>? ?? {};
-    final sbChecked = sb['checked'] as bool? ?? false;
-    final sbResults =
-        (sb['results'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ?? [];
-    final sbFlagged = sbResults.where((r) => r['malicious'] == true).toList();
-
     final scanMode = report['scan_mode'] as String? ?? 'local';
+    final text = ApkReportText.verdict(level);
+    final reasons = ApkReportText.reasons(report);
+    final caps = ApkReportText.capabilities(report);
+    final checks = ApkReportText.checks(report);
+    final tone = _RC.forLabel(level);
 
     final pdf = pw.Document(
       theme: assets.theme,
-      title: 'ScamShield Security Audit — $fileName',
+      title: 'ScamShield app check — $fileName',
     );
 
     pdf.addPage(
@@ -305,21 +294,77 @@ class ReportGeneratorService {
         build: (context) => [
           _brandHeader(
             assets: assets,
-            title: 'APK Security Audit Report',
+            title: 'App check report',
             target: fileName,
             engineLabel: scanMode == 'server'
-                ? 'Full Server Analysis (Androguard + YARA + OSINT)'
-                : 'On-Device Static Engine',
+                ? "Checked by ScamShield's server"
+                : 'Checked on this phone',
           ),
           pw.SizedBox(height: 22),
 
-          _sectionLabel('1. EXECUTIVE VERDICT', assets),
-          _verdictHero(label: level, score: score, summary: aiExplanation),
+          _verdictHero(
+            label: level,
+            score: score,
+            summary: text.advice,
+            headline: text.headline,
+          ),
           pw.SizedBox(height: 22),
 
-          _sectionLabel('2. FILE INFORMATION', assets),
+          _sectionLabel('Why we say this', assets),
+          reasons.isEmpty
+              ? _emptyNote(
+                  'Nothing worrying was found in this app.',
+                  color: _RC.success,
+                )
+              : pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                  children: [for (final r in reasons) _findingCard(r, tone)],
+                ),
+          pw.SizedBox(height: 22),
+
+          _sectionLabel('What this app could do on your phone', assets),
+          caps.isEmpty
+              ? _emptyNote(
+                  ApkReportText.noCapabilitiesLine(report),
+                  color: _RC.success,
+                )
+              : pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                  children: [
+                    for (final c in caps)
+                      _findingCard(
+                        '${c.title}. ${c.detail}',
+                        c.severe ? _RC.danger : _RC.warning,
+                      ),
+                  ],
+                ),
+          pw.SizedBox(height: 22),
+
+          _sectionLabel('Safety checks', assets),
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            children: [for (final c in checks) _checkRow(c, assets)],
+          ),
+
+          // ── Appendix, on its own page ─────────────────────────────────────
+          pw.NewPage(),
+          pw.Text(
+            'Technical details',
+            style: pw.TextStyle(
+              font: assets.semiBold,
+              fontSize: 13,
+              color: _RC.ink,
+            ),
+          ),
+          pw.Text(
+            'For anyone who wants to look further. You do not need this to '
+            'decide.',
+            style: const pw.TextStyle(fontSize: 9, color: _RC.textMuted),
+          ),
+          pw.SizedBox(height: 14),
+
           _kvCard([
-            _KV('Filename', fileName),
+            _KV('File', fileName),
             _KV('Package', packageName),
             _KV(
               'Size',
@@ -329,172 +374,108 @@ class ReportGeneratorService {
             _KV('SHA-1', fileInfo['sha1']?.toString() ?? 'N/A'),
             _KV('SHA-256', fileInfo['sha256']?.toString() ?? 'N/A'),
           ]),
-          pw.SizedBox(height: 22),
-
-          _sectionLabel('3. SECURITY FINDINGS', assets),
-          riskDetails.isEmpty
-              ? _emptyNote('No threat patterns found.', color: _RC.success)
-              : pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-                  children: riskDetails
-                      .map((d) => _findingCard(d, _RC.forLabel(level)))
-                      .toList(),
-                ),
-          pw.SizedBox(height: 22),
-
-          _sectionLabel('4. ANDROID ANALYSIS', assets),
-          _kvCard([
-            _KV('Androguard Status', androguardStatus),
-            _KV('Package Name', packageName),
-            _KV('Total Permissions', '${permissions.length}'),
-            _KV(
-              'Dangerous Permissions',
-              dangerousPerms.isNotEmpty ? dangerousPerms.join(', ') : 'None',
-            ),
-          ]),
           if (certificates.isNotEmpty) ...[
             pw.SizedBox(height: 12),
-            _subLabel('Certificates', assets),
+            _subLabel('Signing certificate', assets),
             pw.SizedBox(height: 6),
             ...certificates.take(3).map(_certCard),
           ],
-          if (permissions.isNotEmpty) ...[
-            pw.SizedBox(height: 12),
-            _subLabel('All Permissions', assets),
-            pw.SizedBox(height: 6),
-            _chipWrap(permissions.take(60).toList(), highlight: dangerousPerms),
-          ],
-          pw.SizedBox(height: 22),
-
-          _sectionLabel('5. YARA ANALYSIS', assets),
-          yaraMatches.isEmpty
-              ? _emptyNote(
-                  'No configured YARA signatures matched.',
-                  color: _RC.success,
-                )
-              : pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-                  children: [
-                    pw.Padding(
-                      padding: const pw.EdgeInsets.only(bottom: 6),
-                      child: pw.Text(
-                        '${yaraMatches.length} rule(s) matched — HIGH RISK',
-                        style: pw.TextStyle(
-                          color: _RC.dangerDark,
-                          fontWeight: pw.FontWeight.bold,
-                          fontSize: 10.5,
-                        ),
-                      ),
-                    ),
-                    ...yaraMatches.map((m) => _findingCard(m, _RC.danger)),
-                  ],
-                ),
-          pw.SizedBox(height: 22),
-
-          _sectionLabel('6. VIRUSTOTAL', assets),
-          !vtChecked
-              ? _emptyNote(vtNote)
-              : _kvCard([
-                  _KV('Malicious', '$vtMalicious engine(s)'),
-                  _KV('Suspicious', '$vtSuspicious engine(s)'),
-                  _KV('Status', vtNote),
-                ]),
-          pw.SizedBox(height: 22),
-
-          _sectionLabel('7. GOOGLE SAFE BROWSING', assets),
-          !sbChecked
-              ? _emptyNote('Not configured — no URLs were checked.')
-              : sbResults.isEmpty
-              ? _emptyNote('No URLs found in APK to check.')
-              : pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Text(
-                      sbFlagged.isNotEmpty
-                          ? '${sbFlagged.length} URL(s) flagged as dangerous'
-                          : 'All ${sbResults.length} URL(s) checked — clean',
-                      style: pw.TextStyle(
-                        color: sbFlagged.isNotEmpty
-                            ? _RC.dangerDark
-                            : _RC.successDark,
-                        fontWeight: pw.FontWeight.bold,
-                        fontSize: 10.5,
-                      ),
-                    ),
-                    if (sbFlagged.isNotEmpty) ...[
-                      pw.SizedBox(height: 6),
-                      ...sbFlagged
-                          .take(5)
-                          .map(
-                            (r) => _monoLine(
-                              r['url']?.toString() ?? '',
-                              color: _RC.dangerDark,
-                            ),
-                          ),
-                    ],
-                  ],
-                ),
-          pw.SizedBox(height: 22),
-
           if (secretsFindings.isNotEmpty || suspiciousUrls.isNotEmpty) ...[
-            _sectionLabel(
-              '8. SECRETS & SUSPICIOUS STRINGS',
-              assets,
-              accent: _RC.danger,
-            ),
-            if (secretsFindings.isNotEmpty) ...[
-              _subLabel('Hardcoded Secrets Found', assets),
-              pw.SizedBox(height: 6),
+            pw.SizedBox(height: 12),
+            _subLabel('Secrets and suspicious strings', assets),
+            pw.SizedBox(height: 6),
+            if (secretsFindings.isNotEmpty)
               _kvCard(
                 secretsFindings.entries
-                    .map((e) => _KV(e.key, '${e.value} occurrence(s)'))
+                    .map((e) => _KV(e.key, '${e.value} found'))
                     .toList(),
               ),
-            ],
-            if (suspiciousUrls.isNotEmpty) ...[
-              pw.SizedBox(height: 12),
-              _subLabel('Suspicious URLs', assets),
-              pw.SizedBox(height: 6),
-              ...suspiciousUrls
-                  .take(10)
-                  .map((u) => _monoLine(u, color: _RC.warningDark)),
-            ],
-            pw.SizedBox(height: 22),
+            ...suspiciousUrls
+                .take(10)
+                .map((u) => _monoLine(u, color: _RC.warningDark)),
           ],
-
-          if (riskBreakdown.isNotEmpty) ...[
-            _sectionLabel('9. RISK SCORE BREAKDOWN', assets),
-            _breakdownTable(riskBreakdown, score, level, assets),
-            pw.SizedBox(height: 22),
+          if (permissions.isNotEmpty) ...[
+            pw.SizedBox(height: 12),
+            _subLabel('All ${permissions.length} permissions', assets),
+            pw.SizedBox(height: 6),
+            _chipWrap(
+              permissions.take(60).toList(),
+              highlight: risky.map((e) => e.toUpperCase()).toSet(),
+            ),
           ],
-
-          _sectionLabel('10. RECOMMENDATION', assets),
-          _recommendationBox(
-            level,
-            level == 'CRITICAL' || level == 'HIGH'
-                ? 'DO NOT install this APK. Multiple high-severity threat indicators were detected. Delete the file immediately.'
-                : level == 'MEDIUM'
-                ? 'Exercise caution. Install only if you trust the source. Review the flagged permissions before proceeding.'
-                : 'Low risk detected based on available analysis. Ensure the APK is from an official, trusted source before installing.',
-          ),
+          if (breakdown.isNotEmpty) ...[
+            pw.SizedBox(height: 14),
+            _subLabel('How the score adds up', assets),
+            pw.SizedBox(height: 6),
+            _breakdownTable(breakdown, score, level, assets),
+          ],
           pw.SizedBox(height: 18),
 
-          pw.Divider(color: _RC.border),
           pw.Text(
-            'This report reflects analysis at the time of scan. VirusTotal and Safe Browsing results depend on '
-            'configured API keys and current threat-intelligence databases.',
+            'This report reflects the scan at the time it was made. Antivirus '
+            'and web-address checks need ScamShield’s server and its keys.',
             style: const pw.TextStyle(fontSize: 8, color: _RC.textFaint),
           ),
         ],
       ),
     );
 
-    final output = await getTemporaryDirectory();
-    final file = File(
-      '${output.path}/ScamShield_AuditReport_${DateTime.now().millisecondsSinceEpoch}.pdf',
+    return pdf.save();
+  }
+
+  static pw.Widget _checkRow(ApkCheck c, _ReportAssets assets) {
+    final (word, color) = switch (c.state) {
+      CheckState.clear => ('CLEAR', _RC.successDark),
+      CheckState.warn => ('CAUTION', _RC.warningDark),
+      CheckState.bad => ('DANGER', _RC.dangerDark),
+      CheckState.skipped => ('NOT CHECKED', _RC.textMuted),
+    };
+    return pw.Container(
+      padding: const pw.EdgeInsets.symmetric(vertical: 7),
+      decoration: const pw.BoxDecoration(
+        border: pw.Border(bottom: pw.BorderSide(color: _RC.border, width: 0.5)),
+      ),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.SizedBox(
+            width: 70,
+            child: pw.Text(
+              word,
+              style: pw.TextStyle(
+                font: assets.semiBold,
+                fontSize: 8.5,
+                color: color,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ),
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  c.title,
+                  style: pw.TextStyle(
+                    font: assets.semiBold,
+                    fontSize: 10,
+                    color: _RC.ink,
+                  ),
+                ),
+                pw.Text(
+                  c.detail,
+                  style: const pw.TextStyle(
+                    fontSize: 9.5,
+                    color: _RC.textMuted,
+                  ),
+                ),
+                for (final e in c.extra) _monoLine(e, color: _RC.dangerDark),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
-    await file.writeAsBytes(await pdf.save());
-    return file.path;
   }
 
   /// Evidence pack for filing a cybercrime complaint about a scanned message.
@@ -889,11 +870,9 @@ class ReportGeneratorService {
       padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: pw.BoxDecoration(
         color: _RC.rowAlt,
+        // A one-sided border cannot also have rounded corners: the pdf
+        // package asserts, which failed every export that had a finding.
         border: pw.Border(left: pw.BorderSide(color: color, width: 2.5)),
-        borderRadius: const pw.BorderRadius.only(
-          topRight: pw.Radius.circular(4),
-          bottomRight: pw.Radius.circular(4),
-        ),
       ),
       child: pw.Text(
         text,
@@ -910,11 +889,9 @@ class ReportGeneratorService {
       padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: pw.BoxDecoration(
         color: _RC.rowAlt,
+        // A one-sided border cannot also have rounded corners: the pdf
+        // package asserts, which failed every export that had a finding.
         border: pw.Border(left: pw.BorderSide(color: color, width: 2.5)),
-        borderRadius: const pw.BorderRadius.only(
-          topRight: pw.Radius.circular(4),
-          bottomRight: pw.Radius.circular(4),
-        ),
       ),
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -1036,6 +1013,7 @@ class ReportGeneratorService {
     required String label,
     required int score,
     required String summary,
+    String? headline,
   }) {
     final color = _RC.forLabel(label);
     final dark = _RC.darkForLabel(label);
@@ -1060,14 +1038,17 @@ class ReportGeneratorService {
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             crossAxisAlignment: pw.CrossAxisAlignment.end,
             children: [
-              pw.Text(
-                label,
-                style: pw.TextStyle(
-                  fontWeight: pw.FontWeight.bold,
-                  fontSize: 22,
-                  color: dark,
+              pw.Expanded(
+                child: pw.Text(
+                  headline ?? label,
+                  style: pw.TextStyle(
+                    fontWeight: pw.FontWeight.bold,
+                    fontSize: 22,
+                    color: dark,
+                  ),
                 ),
               ),
+              pw.SizedBox(width: 10),
               pw.Text(
                 '$score/100',
                 style: pw.TextStyle(
@@ -1101,29 +1082,6 @@ class ReportGeneratorService {
             style: pw.TextStyle(fontSize: 10, color: _RC.ink, lineSpacing: 3),
           ),
         ],
-      ),
-    );
-  }
-
-  static pw.Widget _recommendationBox(String label, String text) {
-    final color = _RC.forLabel(label);
-    final dark = _RC.darkForLabel(label);
-    final bg = _RC.bgForLabel(label);
-    return pw.Container(
-      width: double.infinity,
-      padding: const pw.EdgeInsets.all(14),
-      decoration: pw.BoxDecoration(
-        color: bg,
-        border: pw.Border.all(color: color, width: 1),
-        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
-      ),
-      child: pw.Text(
-        text,
-        style: pw.TextStyle(
-          fontWeight: pw.FontWeight.bold,
-          fontSize: 10.5,
-          color: dark,
-        ),
       ),
     );
   }

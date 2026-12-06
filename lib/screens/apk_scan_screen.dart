@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:open_filex/open_filex.dart';
 import '../services/apk_analyzer_service.dart' show ApkScanException;
+import '../services/apk_report_text.dart';
 import '../services/scanner_service.dart';
 import '../services/report_generator_service.dart';
 import '../data/repositories/scan_repository.dart';
@@ -445,48 +446,21 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
     final risk = report['risk'] as Map<String, dynamic>? ?? {};
     final level = risk['level'] as String? ?? 'UNKNOWN';
     final score = (risk['score'] as num?)?.toInt() ?? 0;
-    final allReasons =
-        (risk['details'] as List<dynamic>?)?.map((e) => '$e').toList() ?? [];
     final breakdown =
         (risk['breakdown'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ??
         [];
-
     final androguard = report['androguard'] as Map<String, dynamic>? ?? {};
     final permissions =
         (androguard['permissions'] as List<dynamic>?)
             ?.map((e) => '$e')
             .toList() ??
         [];
-    final risky =
-        (androguard['dangerous_permissions'] as List<dynamic>?)
-            ?.map((e) => '$e')
-            .toList() ??
-        [];
+    final risky = ApkReportText.riskyPermissions(report);
     final certificates = (androguard['certificates'] as List<dynamic>?) ?? [];
 
     final secrets = report['secrets'] as Map<String, dynamic>? ?? {};
-    final yara = report['yara'] as Map<String, dynamic>? ?? {};
-    final yaraMatches =
-        (yara['matches'] as List<dynamic>?)?.map((e) => '$e').toList() ?? [];
-    final osint = report['osint'] as Map<String, dynamic>? ?? {};
-    final vt = osint['virustotal'] as Map<String, dynamic>? ?? {};
-    final sb = osint['safe_browsing'] as Map<String, dynamic>? ?? {};
-
     final tone = _toneFor(level);
-    // Permission findings are spelled out, in plain words, under "What this
-    // app could do", so they are not repeated here with their raw names.
-    final reasons = [
-      for (final r in allReasons)
-        if (!risky.any(r.contains)) r,
-    ];
-    if (reasons.isEmpty && allReasons.isNotEmpty) {
-      reasons.add(
-        'It asks for powers that harmful apps misuse. They are listed below.',
-      );
-    }
-    final unsigned = breakdown.any(
-      (b) => '${b['factor']}'.toLowerCase().startsWith('not signed'),
-    );
+    final reasons = ApkReportText.reasons(report);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -502,18 +476,16 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
 
         AppSection(
           label: 'What this app could do on your phone',
-          child: _buildCapabilities(risky, permissions.length),
+          child: _buildCapabilities(report),
         ),
         const SizedBox(height: AppSpacing.xl),
 
         AppSection(
           label: 'Safety checks',
-          child: _buildChecks(
-            yaraMatches: yaraMatches,
-            vt: vt,
-            sb: sb,
-            unsigned: unsigned,
-            hasCertificate: certificates.isNotEmpty,
+          child: AppListGroup(
+            children: [
+              for (final c in ApkReportText.checks(report)) _CheckRow(c),
+            ],
           ),
         ),
         const SizedBox(height: AppSpacing.xl),
@@ -585,29 +557,13 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
     Color tone,
   ) {
     // The same verdict panel as a message check, so an app and a message
-    // read the same way. The level's bands match how history saves the scan.
-    final classification = level == 'CRITICAL' || level == 'HIGH'
-        ? 'scam'
-        : level == 'MEDIUM'
-        ? 'suspicious'
-        : 'safe';
-    final (headline, advice) = switch (classification) {
-      'scam' => (
-        'Do not install this app',
-        'It shows signs found in harmful apps. Delete the file, and do not '
-            'install it even if someone tells you to.',
-      ),
-      'suspicious' => (
-        'Be careful with this app',
-        'Install it only if you trust where it came from. Apps from the '
-            'Play Store are safer.',
-      ),
-      _ => (
-        'No danger signs found',
-        'Our checks found nothing harmful. Still, install apps only from '
-            'sources you trust.',
-      ),
-    };
+    // read the same way.
+    final text = ApkReportText.verdict(level);
+    final (classification, headline, advice) = (
+      text.classification,
+      text.headline,
+      text.advice,
+    );
     final checkedBy = scanMode == 'server'
         ? "Checked by ScamShield's server"
         : 'Checked on this phone';
@@ -714,79 +670,9 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
 
   // ── What it could do ───────────────────────────────────────────────────────
 
-  static const _severe = {
-    'READ_SMS',
-    'RECEIVE_SMS',
-    'SEND_SMS',
-    'SYSTEM_ALERT_WINDOW',
-    'BIND_ACCESSIBILITY_SERVICE',
-    'INSTALL_PACKAGES',
-    'BIND_DEVICE_ADMIN',
-    'MANAGE_DEVICE_ADMINS',
-  };
-
-  static const _riskyPermissions = <String, (String, String)>{
-    'READ_SMS': (
-      'Read your text messages',
-      'Including the one-time passwords your bank sends you.',
-    ),
-    'RECEIVE_SMS': (
-      'Catch incoming texts',
-      'It can grab one-time passwords the moment they arrive.',
-    ),
-    'SEND_SMS': (
-      'Send texts from your number',
-      'These can cost money or be used to scam your contacts.',
-    ),
-    'SYSTEM_ALERT_WINDOW': (
-      'Draw over other apps',
-      'It can put a fake screen on top of your banking app.',
-    ),
-    'BIND_ACCESSIBILITY_SERVICE': (
-      'Watch and control your screen',
-      'It can read what you see and tap for you, as banking trojans do.',
-    ),
-    'INSTALL_PACKAGES': (
-      'Install other apps',
-      'It can bring more apps onto your phone without asking.',
-    ),
-    'REQUEST_INSTALL_PACKAGES': (
-      'Ask to install other apps',
-      'It can bring apps in from outside the Play Store.',
-    ),
-    'READ_CONTACTS': ('Read your contacts', 'Who you know, and their numbers.'),
-    'READ_CALL_LOG': (
-      'Read your call history',
-      'Who you called and who called you.',
-    ),
-    'ACCESS_FINE_LOCATION': ('Know where you are', 'Your exact location.'),
-    'ACCESS_BACKGROUND_LOCATION': (
-      'Track you in the background',
-      'Your location, even when the app is closed.',
-    ),
-    'BIND_DEVICE_ADMIN': (
-      'Make itself hard to remove',
-      'As a device administrator, it can block you from uninstalling it.',
-    ),
-    'MANAGE_DEVICE_ADMINS': (
-      'Manage device administrators',
-      'It can make itself, or other apps, hard to remove.',
-    ),
-  };
-
-  Widget _buildCapabilities(List<String> risky, int totalPermissions) {
-    final names = <String>[];
-    for (final p in risky) {
-      final short = p.replaceAll('android.permission.', '');
-      if (!names.contains(short)) names.add(short);
-    }
-    // The ones that can empty a bank account come first.
-    names.sort(
-      (a, b) =>
-          (_severe.contains(b) ? 1 : 0).compareTo(_severe.contains(a) ? 1 : 0),
-    );
-
-    if (names.isEmpty) {
+  Widget _buildCapabilities(Map<String, dynamic> report) {
+    final caps = ApkReportText.capabilities(report);
+    if (caps.isEmpty) {
       return AppCard(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -795,10 +681,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(
-                totalPermissions == 0
-                    ? 'It does not ask for any special access to your phone.'
-                    : 'It asks for $totalPermissions permissions, none of them '
-                          'the kind that banking trojans misuse.',
+                ApkReportText.noCapabilitiesLine(report),
                 style: AppText.body,
               ),
             ),
@@ -806,122 +689,14 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
         ),
       );
     }
-
     return AppListGroup(
       children: [
-        for (final n in names)
+        for (final c in caps)
           _CapabilityRow(
-            title: _riskyPermissions[n]?.$1 ?? n,
-            detail: _riskyPermissions[n]?.$2 ?? 'A high-risk permission.',
-            color: _severe.contains(n) ? AppColors.danger : AppColors.warning,
+            title: c.title,
+            detail: c.detail,
+            color: c.severe ? AppColors.danger : AppColors.warning,
           ),
-      ],
-    );
-  }
-
-  // ── Safety checks ──────────────────────────────────────────────────────────
-
-  Widget _buildChecks({
-    required List<String> yaraMatches,
-    required Map<String, dynamic> vt,
-    required Map<String, dynamic> sb,
-    required bool unsigned,
-    required bool hasCertificate,
-  }) {
-    // Malware signatures
-    final _Check signatures = yaraMatches.isEmpty
-        ? const _Check(
-            _CheckState.clear,
-            'Known malware patterns',
-            'None found in the app.',
-          )
-        : _Check(
-            _CheckState.bad,
-            'Known malware patterns',
-            'Matched ${yaraMatches.length}: ${yaraMatches.join(', ')}.',
-          );
-
-    // VirusTotal
-    final vtChecked = vt['checked'] as bool? ?? false;
-    final vtBad = (vt['malicious'] as num?)?.toInt() ?? 0;
-    final vtWarn = (vt['suspicious'] as num?)?.toInt() ?? 0;
-    final _Check virusTotal = !vtChecked
-        ? const _Check(
-            _CheckState.skipped,
-            'Antivirus engines (VirusTotal)',
-            'Not checked this time. This needs ScamShield’s server.',
-          )
-        : vtBad > 0
-        ? _Check(
-            _CheckState.bad,
-            'Antivirus engines (VirusTotal)',
-            '$vtBad antivirus ${vtBad == 1 ? 'engine flags' : 'engines flag'} this app as malware.',
-          )
-        : vtWarn > 0
-        ? _Check(
-            _CheckState.warn,
-            'Antivirus engines (VirusTotal)',
-            '$vtWarn ${vtWarn == 1 ? 'engine finds' : 'engines find'} it suspicious.',
-          )
-        : const _Check(
-            _CheckState.clear,
-            'Antivirus engines (VirusTotal)',
-            'No engine flagged it.',
-          );
-
-    // Safe Browsing
-    final results =
-        (sb['results'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ?? [];
-    final flagged = results.where((r) => r['malicious'] == true).toList();
-    final _Check web = !(sb['checked'] as bool? ?? false)
-        ? _Check(
-            _CheckState.skipped,
-            'Web addresses inside the app',
-            (sb['note'] as String?) ??
-                ((sb['urls_found'] as num? ?? results.length) == 0
-                    ? 'The app contains no web addresses to check.'
-                    : 'Not checked this time. This needs ScamShield’s server.'),
-          )
-        : flagged.isNotEmpty
-        ? _Check(
-            _CheckState.bad,
-            'Web addresses inside the app',
-            '${flagged.length} flagged by Google as dangerous.',
-            extra: [for (final r in flagged.take(5)) '${r['url']}'],
-          )
-        : _Check(
-            _CheckState.clear,
-            'Web addresses inside the app',
-            results.isEmpty
-                ? 'The app contains no web addresses.'
-                : 'Google flagged none of the ${results.length} it contains.',
-          );
-
-    // Signature
-    final _Check signed = unsigned
-        ? const _Check(
-            _CheckState.warn,
-            'Who made it',
-            'The app is not signed by its maker, so you cannot tell who built it.',
-          )
-        : hasCertificate
-        ? const _Check(
-            _CheckState.clear,
-            'Who made it',
-            'The app carries its maker’s signature.',
-          )
-        : const _Check(
-            _CheckState.skipped,
-            'Who made it',
-            'The signature could not be read.',
-          );
-
-    return AppListGroup(
-      children: [
-        _CheckRow(signatures),
-        _CheckRow(virusTotal),
-        _CheckRow(web),
-        _CheckRow(signed),
       ],
     );
   }
@@ -1275,27 +1050,17 @@ class _CapabilityRow extends StatelessWidget {
   }
 }
 
-enum _CheckState { clear, warn, bad, skipped }
-
-class _Check {
-  final _CheckState state;
-  final String title;
-  final String detail;
-  final List<String> extra;
-  const _Check(this.state, this.title, this.detail, {this.extra = const []});
-}
-
 class _CheckRow extends StatelessWidget {
-  final _Check check;
+  final ApkCheck check;
   const _CheckRow(this.check);
 
   @override
   Widget build(BuildContext context) {
     final (icon, color) = switch (check.state) {
-      _CheckState.clear => (Icons.check_rounded, AppColors.success),
-      _CheckState.warn => (Icons.priority_high_rounded, AppColors.warning),
-      _CheckState.bad => (Icons.close_rounded, AppColors.danger),
-      _CheckState.skipped => (Icons.remove_rounded, AppColors.textSecondary),
+      CheckState.clear => (Icons.check_rounded, AppColors.success),
+      CheckState.warn => (Icons.priority_high_rounded, AppColors.warning),
+      CheckState.bad => (Icons.close_rounded, AppColors.danger),
+      CheckState.skipped => (Icons.remove_rounded, AppColors.textSecondary),
     };
     return Padding(
       padding: const EdgeInsets.symmetric(
