@@ -1,7 +1,7 @@
 """Builds poster.html, poster.pdf (100 x 100 cm) and poster_preview.png.
 
 Run:  python3 build_poster.py
-Edit the TEAM block below (names, guide, college, slot) and run it again.
+Put the allotted Slot Number in TEAM["slot"] and run it again. No names/college on the poster (Aavishkar rules).
 Numbers come from eval/RESULTS.md (held-out set, rules frozen before running).
 """
 import base64, io, os, sys
@@ -11,14 +11,7 @@ from qrcode.image.svg import SvgPathImage
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # ── Fill these in ────────────────────────────────────────────────────────────
-TEAM = {
-    "members": "Team member names",
-    "guide": "Guide: name, designation",
-    "college": "College / department name",
-    "slot": "",
-}
-APK_URL = "https://github.com/yash9769/ScamShield/releases/download/v2.0.0-final/app-release.apk"
-REPO_URL = "https://github.com/yash9769/ScamShield"
+TEAM = {"slot": ""}  # Rules 13.1.v: show ONLY the Slot Number, no names/guide/college.
 # ─────────────────────────────────────────────────────────────────────────────
 
 def b64(path):
@@ -87,7 +80,7 @@ figure.phone {{ text-align:center; }}
 .screen {{ border:9px solid #111; border-radius:40px; overflow:hidden; background:#111; }}
 .screen img {{ width:100%; display:block; }}
 figcaption {{ font-size:29px; margin-top:12px; font-weight:600; line-height:1.25; }}
-.side {{ display:grid; grid-template-rows:auto 1fr; gap:26px; }}
+.side {{ display:grid; grid-template-rows:1fr; gap:26px; }}
 .qrs {{ background:#fff; border:3px solid var(--line); border-radius:30px; padding:20px 30px; display:grid; grid-template-columns:1fr 1fr; gap:26px; text-align:center; }}
 .qrs svg {{ width:62%; height:auto; display:block; margin:0 auto 12px; }}
 .qrs div {{ font-size:28px; font-weight:600; line-height:1.25; }}
@@ -168,9 +161,8 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
   <div>
     <h1>ScamShield<span>:</span> Offline-First, Explainable<br>Scam Checking for Indian Users</h1>
     <div class="sub">A rule engine on the phone; server and AI help only when the rules are unsure</div>
-    <div class="team"><em>{TEAM['members']}</em> &nbsp;·&nbsp; {TEAM['guide']} &nbsp;·&nbsp; {TEAM['college']}</div>
   </div>
-  <div class="meta"><b>Aavishkar 2026–27</b>University of Mumbai<br>Inter-collegiate Research Convention
+  <div class="meta"><b>Aavishkar 2026–27</b>University of Mumbai<br>Inter-Collegiate / Institute / Department<br>Research Convention
     <div class="tags"><span class="tag">Category: Engineering</span><span class="tag">Level: UG</span><span class="tag">Slot No.: {TEAM['slot'] or '________'}</span></div></div>
 </header>
 
@@ -191,7 +183,7 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
    </ul>
   </div></section>
 
-  <section><h2>Objectives</h2><div class="body"><ol style="padding-left:44px">
+  <section><h2>Objective</h2><div class="body"><ol style="padding-left:44px">
     <li>Give a clear verdict <b>with reasons</b>, on the phone, without internet.</li>
     <li>Ask the server and AI only when the rules are unsure.</li>
     <li>Measure honestly on held-out messages, including non-English ones.</li>
@@ -212,13 +204,13 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
 <div class="col">
   <section><h2>Methodology <small>3-layer pipeline</small></h2><div class="body flow">{flow}</div></section>
 
-  <section><h2>Rule engine</h2><div class="body">
+  <section><h2>Methodology: Rule Engine</h2><div class="body">
    <p>More than 20 rule families add points to a 0–100 score: financial and prize words, urgency, impersonation, shortened and <b>look-alike links</b> (micrisoft.com), OTP requests, disconnection threats, <b>“digital arrest”</b>, advance fees, task-and-deposit jobs, “sent by mistake”, .apk and remote-access apps, crypto, family emergencies, refund links.</p>
    <p><b>Thresholds:</b> 0–29 <span class="pill" style="background:var(--green)">Safe</span> &nbsp;30–64 <span class="pill" style="background:var(--amber)">Suspicious</span> &nbsp;65+ <span class="pill" style="background:var(--red)">Scam</span>. A genuine OTP with “do not share” stays Safe. Every reason is shown.</p>
    <p><b>Privacy:</b> history and Safe Vault stay on the phone; reports are redacted; consent and erasure follow the DPDP Act 2023<span class="cite">[5]</span>.</p>
   </div></section>
 
-  <section><h2>Experimental Setup</h2><div class="body">
+  <section><h2>Experimental Details</h2><div class="body">
    <table>
     <tr><th>Set</th><th>Messages</th><th>Role</th></tr>
     <tr><td class="k">Development</td><td>71 (41 scam, 30 genuine)</td><td>Used while writing rules</td></tr>
@@ -245,7 +237,7 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
    <p style="font-size:27px;color:var(--mute)">The development set was used for tuning, so its 0 misses are not evidence of accuracy.</p>
   </div></section>
 
-  <section><h2>Findings</h2><div class="body"><ul>
+  <section><h2>Research Outcome</h2><div class="body"><ul>
     <li><b>No genuine message was flagged</b> in 38 held-out messages (small sample).</li>
     <li><b>Recall depends on language:</b> 76–83% in English, 33% in Hindi / Marathi. The title promises a multilingual <i>interface</i> (6 languages), not multilingual detection.</li>
     <li><b>Phone and server rules still differ</b> on 2 English messages, which is a parity bug to fix.</li>
@@ -259,7 +251,7 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
     <li>The free server sleeps when idle; community reports are not stored permanently.</li>
   </ul></div></section>
 
-  <section><h2>Conclusion &amp; Future Work</h2><div class="body">
+  <section><h2>Conclusion</h2><div class="body">
    <p>An on-phone rule engine can give instant, explained verdicts with no false alarms on our held-out messages, but recall is 76–83% in English and 33% in Hindi / Marathi.</p>
    <p><b>Next:</b> Indian-language rules with a labelled test set, device and user testing, one shared rule set for phone and server, WhatsApp / notification screening.</p>
   </div></section>
@@ -275,7 +267,6 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
     {ph('shot_vault','Safe Vault: PIN, fingerprint, auto-lock')}
   </div></div>
   <div class="side">
-    <div class="qrs">{qr(APK_URL,'Install the Android app')}{qr(REPO_URL,'Source code')}</div>
     <div class="refs"><h3>References</h3>
      <p>[1] “Indians lost Rs 22,845 crore to cyber fraud in 2024, a 206% rise from previous year: Centre,” Scroll.in, Jul. 2025 (MHA reply to Lok Sabha).</p>
      <p>[2] T. A. Almeida, J. M. Gómez Hidalgo, A. Yamakami, “Contributions to the study of SMS spam filtering: new collection and results,” ACM DocEng, 2011, pp. 259–262.</p>
