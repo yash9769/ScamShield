@@ -2,14 +2,16 @@ package com.example.scamshield
 
 import android.app.admin.DevicePolicyManager
 import android.content.Context
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import org.json.JSONArray
 
-class MainActivity : FlutterActivity() {
+// FlutterFragmentActivity: the fingerprint/face prompt for the Safe Vault
+// (local_auth) needs a FragmentActivity.
+class MainActivity : FlutterFragmentActivity() {
     private val CHANNEL = "com.example.scamshield/security"
     private val SMS_METHOD_CHANNEL = "com.example.scamshield/sms"
     private val SMS_EVENT_CHANNEL = "com.example.scamshield/sms_stream"

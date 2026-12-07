@@ -71,6 +71,7 @@ dependencies:
   # above only hashes; this is the symmetric encryption Flutter has no
   # built-in equivalent for. Pure Dart with no platform setup required.
   cryptography: ^2.9.0
+  local_auth: ^3.0.2
 
 dev_dependencies:
   flutter_test:
@@ -84,6 +85,8 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.3
   sqflite_common_ffi: ^2.3.4+2
+  plugin_platform_interface: ^2.1.8
+  local_auth_platform_interface: ^1.1.0
 
 flutter_launcher_icons:
   android: true

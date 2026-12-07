@@ -19,6 +19,8 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import '../services/localization_service.dart';
+import '../services/simple_mode_service.dart';
 import '../widgets/scan_now_bottom_sheet.dart';
 import '../widgets/ui_kit.dart';
 import '../services/user_profile_service.dart';
@@ -153,13 +155,13 @@ class _HomeScreenState extends State<HomeScreen> {
             _buildStatusLine(),
             const SizedBox(height: AppSpacing.xxxl),
             AppSection(
-              label: 'Recent checks',
-              actionLabel: _recent.isEmpty ? null : 'See all',
+              label: _t('ho_recent'),
+              actionLabel: _recent.isEmpty ? null : _t('ho_seeall'),
               onAction: _recent.isEmpty ? null : _openHistory,
               child: _buildRecent(),
             ),
             const SizedBox(height: AppSpacing.xxxl),
-            AppSection(label: 'Also check', child: _buildTools(context)),
+            AppSection(label: _t('ho_also'), child: _buildTools(context)),
           ],
         ),
       ),
@@ -177,22 +179,18 @@ class _HomeScreenState extends State<HomeScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: AppSpacing.sm),
-        Text('Got a message that worries you?', style: AppText.display),
+        Text(_t('ho_headline'), style: AppText.display),
         const SizedBox(height: AppSpacing.md),
-        Text(
-          'Paste it here. ScamShield tells you if it is a scam and what to do '
-          'next.',
-          style: AppText.bodyMuted,
-        ),
+        Text(_t('ho_para'), style: AppText.bodyMuted),
         const SizedBox(height: AppSpacing.xxl),
         Semantics(
           button: true,
-          label: 'Check a message, link or phone number for scams',
+          label: _t('ho_check_sem'),
           child: ElevatedButton.icon(
             onPressed:
                 widget.onOpenScan ?? () => ScanNowBottomSheet.show(context),
             icon: const Icon(Icons.shield_outlined, size: 22),
-            label: const Text('Check a message'),
+            label: Text(_t('ho_check')),
           ),
         ),
         const SizedBox(height: AppSpacing.md),
@@ -207,8 +205,8 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: _ActionTile(
                   icon: Icons.android_rounded,
-                  title: 'Check an app',
-                  subtitle: 'Before you install an .apk file',
+                  title: _t('ho_app_t'),
+                  subtitle: _t('ho_app_s'),
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -221,8 +219,8 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: _ActionTile(
                   icon: Icons.qr_code_scanner_rounded,
-                  title: 'QR code or file',
-                  subtitle: 'Scan a QR, or pick a photo or file',
+                  title: _t('ho_qr_t'),
+                  subtitle: _t('ho_qr_s'),
                   onTap: () => ScanNowBottomSheet.show(context),
                 ),
               ),
@@ -293,13 +291,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Text(
-                'Nothing checked yet. Your first check takes about five '
-                'seconds.',
-                style: AppText.body,
-              ),
-            ),
+            Expanded(child: Text(_t('ho_first'), style: AppText.body)),
           ],
         ),
       );
@@ -317,7 +309,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Expanded(
               child: _stat(
                 '$total',
-                total == 1 ? 'message checked' : 'messages checked',
+                total == 1 ? _t('ho_msg_one') : _t('ho_msg_many'),
               ),
             ),
             Container(
@@ -329,7 +321,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Expanded(
               child: _stat(
                 '$caught',
-                caught == 1 ? 'threat found' : 'threats found',
+                caught == 1 ? _t('ho_thr_one') : _t('ho_thr_many'),
                 // The only place a verdict colour appears outside an actual
                 // verdict — and only when the number is non-zero, so it never
                 // colours a reassuring "0".
@@ -382,9 +374,15 @@ class _HomeScreenState extends State<HomeScreen> {
     return AppListGroup(
       children: [
         AppListRow(
+          icon: Icons.accessibility_new,
+          title: _t('ho_simple_t'),
+          subtitle: _t('ho_simple_s'),
+          onTap: () => SimpleModeService.setEnabled(true),
+        ),
+        AppListRow(
           icon: Icons.fact_check_outlined,
-          title: 'How ScamShield checks',
-          subtitle: 'What is looked at, how it was tested, try it yourself',
+          title: _t('ho_how_t'),
+          subtitle: _t('ho_how_s'),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const HowWeCheckScreen()),
@@ -392,8 +390,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         AppListRow(
           icon: Icons.local_police_outlined,
-          title: 'Report a cybercrime',
-          subtitle: 'Call 1930, open the portal, make an evidence PDF',
+          title: _t('ho_cyber_t'),
+          subtitle: _t('ho_cyber_s'),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const CybercrimeScreen()),
@@ -401,8 +399,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         AppListRow(
           icon: Icons.trending_up,
-          title: 'Scam trends',
-          subtitle: 'What people are reporting right now',
+          title: _t('ho_trends_t'),
+          subtitle: _t('ho_trends_s'),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const TrendsScreen()),
@@ -410,8 +408,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         AppListRow(
           icon: Icons.mark_email_unread_outlined,
-          title: 'Was my email leaked?',
-          subtitle: 'Check an address against known data breaches',
+          title: _t('ho_email_t'),
+          subtitle: _t('ho_email_s'),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -421,8 +419,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         AppListRow(
           icon: Icons.public_outlined,
-          title: 'Recent breaches',
-          subtitle: 'What has leaked lately, and who it affects',
+          title: _t('ho_breach_t'),
+          subtitle: _t('ho_breach_s'),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -432,8 +430,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         AppListRow(
           icon: Icons.lock_outline_rounded,
-          title: 'Safe Vault',
-          subtitle: 'Notes and codes, encrypted on this device',
+          title: _t('ho_vault_t'),
+          subtitle: _t('ho_vault_s'),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const SafeVaultScreen()),
@@ -441,8 +439,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         AppListRow(
           icon: Icons.sim_card_outlined,
-          title: 'Device check',
-          subtitle: 'SIM and device security status',
+          title: _t('ho_dev_t'),
+          subtitle: _t('ho_dev_s'),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const SimLockScreen()),
@@ -456,10 +454,9 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_recent.isEmpty) {
       return EmptyState(
         icon: Icons.inbox_outlined,
-        title: 'Nothing checked yet',
-        message:
-            'Anything you check will show up here so you can find it again.',
-        actionLabel: 'Check something now',
+        title: _t('ho_none_t'),
+        message: _t('ho_none_b'),
+        actionLabel: _t('ho_none_a'),
         onAction: () => ScanNowBottomSheet.show(context),
       );
     }
@@ -534,6 +531,8 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 /// A big tappable tile: an icon, what it does, and one line of help.
+String _t(String key) => LocalizationService.tr(key);
+
 class _ActionTile extends StatelessWidget {
   final IconData icon;
   final String title;

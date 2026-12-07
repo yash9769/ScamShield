@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:scamshield/screens/safe_vault_screen.dart';
+import 'package:scamshield/services/vault_lock_service.dart';
 import 'package:scamshield/theme.dart';
 
 import 'support/app_fonts.dart';
@@ -29,7 +30,9 @@ class _Store {
     final key = (call.arguments as Map)['key'] as String?;
     switch (call.method) {
       case 'read':
-        if (failReads) throw PlatformException(code: 'decrypt');
+        if (failReads && key == _key) {
+          throw PlatformException(code: 'decrypt');
+        }
         return data[key];
       case 'write':
         writes++;
@@ -62,10 +65,18 @@ Future<void> _open(WidgetTester tester, _Store store) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
+  // The vault is behind a PIN. Set one, then type it, as a person would.
+  await tester.runAsync(() => VaultLockService().setPin('7391'));
   await tester.pumpWidget(
     MaterialApp(theme: appTheme, home: const SafeVaultScreen()),
   );
   await _settle(tester);
+  for (final d in '7391'.split('')) {
+    await tester.tap(find.text(d));
+    await tester.pump();
+  }
+  await _settle(tester);
+  store.writes = 0; // the PIN write above is not what these tests count
 }
 
 Map<String, dynamic> _note(String id, String title, String content) => {

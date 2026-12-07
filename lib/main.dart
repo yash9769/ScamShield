@@ -210,6 +210,36 @@ class _ScamShieldAppState extends State<ScamShieldApp> {
   late bool _hasConsented = widget.hasConsented;
 
   @override
+  void initState() {
+    super.initState();
+    LocalizationService.language.addListener(_onLanguageChanged);
+  }
+
+  @override
+  void dispose() {
+    LocalizationService.language.removeListener(_onLanguageChanged);
+    super.dispose();
+  }
+
+  /// Screens read their words through LocalizationService.tr(), which is not
+  /// something Flutter can watch, and several of them are `const` or sit in
+  /// fields that never rebuild. So on a language change every screen already
+  /// on the stack is told to build again, keeping its state (typed text,
+  /// scroll position, where you are). Without this the language only changed
+  /// after restarting the app, which is what "language isn't working" was.
+  void _onLanguageChanged() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      void rebuild(Element element) {
+        element.markNeedsBuild();
+        element.visitChildren(rebuild);
+      }
+
+      (context as Element).visitChildren(rebuild);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     // Rebuilding the whole tree on a language change is the point: without it
     // the choice would only take effect on next launch, which reads as a

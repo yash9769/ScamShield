@@ -33,6 +33,8 @@
 // language picker says so rather than implying a complete translation.
 
 import 'package:flutter/foundation.dart';
+
+import '../data/app_strings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AppLanguage {
@@ -109,7 +111,12 @@ class LocalizationService {
   /// a missing translation on a scam warning should degrade to a warning the
   /// user can still read, not to `scan_result_scam`.
   static String tr(String key) {
-    return _strings[language.value]?[key] ?? _strings['en']?[key] ?? key;
+    final lang = language.value;
+    return _strings[lang]?[key] ??
+        kExtraStrings[lang]?[key] ??
+        _strings['en']?[key] ??
+        kExtraStrings['en']?[key] ??
+        key;
   }
 
   // ── Strings ───────────────────────────────────────────────────────────────

@@ -29,6 +29,8 @@ import '../widgets/ui_kit.dart';
 import '../services/api_service.dart';
 import '../services/scam_detector.dart';
 import '../services/simple_mode_service.dart';
+import '../services/localization_service.dart';
+import 'language_screen.dart';
 import '../services/cloud_account_service.dart';
 import '../data/models/scan_record.dart';
 import '../data/repositories/scan_repository.dart';
@@ -39,6 +41,8 @@ class SimpleHomeScreen extends StatefulWidget {
   @override
   State<SimpleHomeScreen> createState() => _SimpleHomeScreenState();
 }
+
+String _t(String key) => LocalizationService.tr(key);
 
 class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
   final TextEditingController _controller = TextEditingController();
@@ -63,7 +67,7 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final text = data?.text ?? '';
     if (text.isEmpty) {
-      _toast('There is nothing copied to paste.');
+      _toast(_t('sm_nothing_pasted'));
       return;
     }
     setState(() {
@@ -91,7 +95,7 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
   Future<void> _check() async {
     final text = _controller.text.trim();
     if (text.isEmpty) {
-      _toast('Paste or type the message first.');
+      _toast(_t('sm_empty'));
       return;
     }
 
@@ -172,12 +176,23 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Is this a scam?', style: AppText.display),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => _open(const LanguageScreen()),
+                  icon: const Icon(Icons.language, size: 22),
+                  label: Text(
+                    '${_t('sm_language')} · ${LocalizationService.current.nativeName}',
+                    style: const TextStyle(fontSize: 16),
+                  ),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                ),
+              ),
+              Text(_t('sm_title'), style: AppText.display),
               const SizedBox(height: 8),
-              const Text(
-                'Paste the message you received and press Check. Got a link, a '
-                'QR code, a voice note or an app instead? Choose below.',
-                style: TextStyle(
+              Text(
+                _t('sm_intro'),
+                style: const TextStyle(
                   fontSize: _bodySize,
                   color: AppColors.textSecondary,
                   height: 1.4,
@@ -187,23 +202,23 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
               _buildInput(),
               const SizedBox(height: 16),
               _buildBigButton(
-                label: 'Paste message',
+                label: _t('sm_paste'),
                 icon: Icons.content_paste,
                 filled: false,
                 onPressed: _checking ? null : _paste,
               ),
               const SizedBox(height: 12),
               _buildBigButton(
-                label: _checking ? 'Checking…' : 'Check this message',
+                label: _checking ? _t('sm_checking') : _t('sm_check'),
                 icon: Icons.search,
                 filled: true,
                 onPressed: _checking ? null : _check,
               ),
               TextButton(
                 onPressed: _checking ? null : _fillExample,
-                child: const Text(
-                  'Show me an example',
-                  style: TextStyle(fontSize: 16),
+                child: Text(
+                  _t('sm_example'),
+                  style: const TextStyle(fontSize: 16),
                 ),
               ),
               if (_result != null) ...[
@@ -211,30 +226,27 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
                 _buildVerdict(_result!),
               ],
               const SizedBox(height: 28),
-              Text('Got something else?', style: AppText.heading),
+              Text(_t('sm_else'), style: AppText.heading),
               const SizedBox(height: 12),
               _buildChoices(),
               const SizedBox(height: 28),
               TextButton(
                 onPressed: () => _open(const HowWeCheckScreen()),
-                child: const Text(
-                  'How does ScamShield check this?',
-                  style: TextStyle(fontSize: 16),
-                ),
+                child: Text(_t('sm_how'), style: const TextStyle(fontSize: 16)),
               ),
               TextButton(
                 onPressed: () => _open(const SafeVaultScreen()),
-                child: const Text(
-                  'Open my Safe Vault',
-                  style: TextStyle(fontSize: 16),
+                child: Text(
+                  _t('sm_vault'),
+                  style: const TextStyle(fontSize: 16),
                 ),
               ),
               const SizedBox(height: 16),
               TextButton(
                 onPressed: () => SimpleModeService.setEnabled(false),
-                child: const Text(
-                  'Switch to the full app',
-                  style: TextStyle(
+                child: Text(
+                  _t('sm_full'),
+                  style: const TextStyle(
                     fontSize: 16,
                     color: AppColors.textSecondary,
                     decoration: TextDecoration.underline,
@@ -254,22 +266,22 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
     final choices = <(IconData, String, VoidCallback)>[
       (
         Icons.link_rounded,
-        'A link',
+        _t('sm_link'),
         () => _open(const ScanScreen(initialTab: 1)),
       ),
       (
         Icons.qr_code_scanner_rounded,
-        'A QR code',
+        _t('sm_qr'),
         () => _open(const ScanScreen(initialTab: 1, scanQrOnOpen: true)),
       ),
       (
         Icons.mic_none_rounded,
-        'A voice note',
+        _t('sm_voice'),
         () => _open(const ScanScreen(initialTab: 2)),
       ),
       (
         Icons.android_rounded,
-        'An app file',
+        _t('sm_app'),
         () => _open(const ApkScanScreen(pickOnOpen: true)),
       ),
     ];
@@ -287,7 +299,7 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
                     Expanded(
                       child: Semantics(
                         button: true,
-                        label: 'Check ${choices[j].$2.toLowerCase()}',
+                        label: choices[j].$2,
                         child: AppCard(
                           onTap: choices[j].$3,
                           padding: const EdgeInsets.symmetric(
@@ -336,9 +348,9 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
         maxLines: 6,
         minLines: 4,
         style: const TextStyle(fontSize: _bodySize, height: 1.4),
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           filled: false,
-          hintText: 'The message goes here',
+          hintText: _t('sm_hint'),
           hintStyle: TextStyle(
             fontSize: _bodySize,
             color: AppColors.textSecondary,
@@ -413,22 +425,9 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
     // "confidence" — those are things to think about, and someone mid-scam
     // does not need more to think about.
     final (String headline, String advice) = switch (result.classification) {
-      ScamClassification.scam => (
-        'This is a scam',
-        'Do not reply. Do not click any link. Do not send money or share any '
-            'code. It is safe to delete this message.',
-      ),
-      ScamClassification.suspicious => (
-        'Be careful',
-        'This may not be genuine. Do not send money or share any code. If it '
-            'claims to be your bank, hang up and call the number printed on '
-            'your card.',
-      ),
-      ScamClassification.safe => (
-        'This looks safe',
-        'Nothing dangerous was found. Still never share a code or password '
-            'with anyone who contacts you first.',
-      ),
+      ScamClassification.scam => (_t('sm_scam_h'), _t('sm_scam_a')),
+      ScamClassification.suspicious => (_t('sm_susp_h'), _t('sm_susp_a')),
+      ScamClassification.safe => (_t('sm_safe_h'), _t('sm_safe_a')),
     };
 
     return VerdictPanel(

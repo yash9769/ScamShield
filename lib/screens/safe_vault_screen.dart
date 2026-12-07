@@ -3,8 +3,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../services/localization_service.dart';
+import '../services/vault_lock_service.dart';
 import '../theme.dart';
 import '../widgets/motion.dart';
+import 'vault_lock_screens.dart';
 
 class VaultNote {
   final String id;
@@ -38,14 +41,254 @@ class VaultNote {
   );
 }
 
+/// The Safe Vault. Shut behind a PIN (4 or 6 digits) and, if the person wants,
+/// fingerprint or face unlock, like a bank app. It locks again when the app is
+/// left and after a few idle minutes.
 class SafeVaultScreen extends StatefulWidget {
-  const SafeVaultScreen({super.key});
+  const SafeVaultScreen({super.key, this.lockService});
+
+  /// Replaced in tests.
+  final VaultLockService? lockService;
 
   @override
   State<SafeVaultScreen> createState() => _SafeVaultScreenState();
 }
 
-class _SafeVaultScreenState extends State<SafeVaultScreen> {
+enum _Gate { loading, error, setup, locked, open }
+
+class _SafeVaultScreenState extends State<SafeVaultScreen>
+    with WidgetsBindingObserver {
+  late final VaultLockService _lock = widget.lockService ?? VaultLockService();
+  _Gate _gate = _Gate.loading;
+  int _pinLen = 4;
+  BiometricKind _bioKind = BiometricKind.none;
+  bool _bioOn = false;
+  Timer? _idle;
+  bool _changingPin = false;
+
+  static const _idleLimit = Duration(minutes: 3);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _start();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _idle?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    if (_gate != _Gate.loading) setState(() => _gate = _Gate.loading);
+    int? len;
+    BiometricKind kind;
+    bool on;
+    try {
+      len = await _lock.pinLength;
+      kind = await _lock.availability();
+      on = len != null && kind != BiometricKind.none
+          ? await _lock.biometricEnabled
+          : false;
+    } catch (e) {
+      debugPrint('Safe Vault lock could not be read: $e');
+      if (mounted) setState(() => _gate = _Gate.error);
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _pinLen = len ?? 4;
+      _bioKind = kind;
+      _bioOn = on;
+      _gate = len == null ? _Gate.setup : _Gate.locked;
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Leaving the app shuts the vault. Not `inactive`: the fingerprint prompt
+    // itself briefly makes the app inactive.
+    if (state == AppLifecycleState.paused && _gate == _Gate.open) _lockNow();
+  }
+
+  void _lockNow() {
+    _idle?.cancel();
+    if (!mounted) return;
+    setState(() => _gate = _Gate.locked);
+  }
+
+  void _opened() {
+    _bumpIdle();
+    setState(() {
+      _gate = _Gate.open;
+      _changingPin = false;
+    });
+  }
+
+  void _bumpIdle() {
+    _idle?.cancel();
+    _idle = Timer(_idleLimit, () {
+      if (_gate == _Gate.open) _lockNow();
+    });
+  }
+
+  Future<void> _afterSetup() async {
+    final len = await _lock.pinLength;
+    final on = await _lock.biometricEnabled;
+    if (!mounted) return;
+    setState(() {
+      _pinLen = len ?? 4;
+      _bioOn = on;
+    });
+    _opened();
+  }
+
+  /// Wipes the vault and the lock, after the person chose to.
+  Future<void> _resetEverything() async {
+    try {
+      await const FlutterSecureStorage().delete(key: _vaultKeyForReset);
+    } catch (_) {}
+    await _lock.reset();
+    if (!mounted) return;
+    setState(() {
+      _bioOn = false;
+      _gate = _Gate.setup;
+    });
+  }
+
+  Future<void> _setBiometric(bool on) async {
+    if (on) {
+      final ok = await _lock.enableBiometric(_t('vault_unlock_bio'));
+      if (!mounted) return;
+      setState(() => _bioOn = ok);
+    } else {
+      await _lock.disableBiometric();
+      if (!mounted) return;
+      setState(() => _bioOn = false);
+    }
+  }
+
+  static String _t(String key) => LocalizationService.tr(key);
+
+  @override
+  Widget build(BuildContext context) {
+    switch (_gate) {
+      case _Gate.loading:
+        return Scaffold(
+          appBar: AppBar(title: Text(_t('vault_title'))),
+          body: const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          ),
+        );
+      case _Gate.error:
+        return Scaffold(
+          appBar: AppBar(title: Text(_t('vault_title'))),
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.error_outline_rounded,
+                    size: 48,
+                    color: AppColors.warning,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    _t('vault_error'),
+                    style: AppText.heading,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 20),
+                  ElevatedButton.icon(
+                    onPressed: _start,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: Text(_t('tr_retry')),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      case _Gate.setup:
+        return Scaffold(
+          appBar: AppBar(title: Text(_t('vault_title'))),
+          body: VaultSetupView(
+            key: const ValueKey('setup'),
+            service: _lock,
+            onDone: _afterSetup,
+          ),
+        );
+      case _Gate.locked:
+        return Scaffold(
+          appBar: AppBar(title: Text(_t('vault_title'))),
+          body: VaultUnlockView(
+            key: UniqueKey(),
+            service: _lock,
+            length: _pinLen,
+            biometric: _bioOn ? _bioKind : BiometricKind.none,
+            onUnlocked: _opened,
+            onReset: _resetEverything,
+          ),
+        );
+      case _Gate.open:
+        if (_changingPin) {
+          return Scaffold(
+            appBar: AppBar(
+              title: Text(_t('vault_change_pin')),
+              leading: IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(() => _changingPin = false),
+              ),
+            ),
+            body: VaultSetupView(
+              key: const ValueKey('change'),
+              service: _lock,
+              onDone: _afterSetup,
+            ),
+          );
+        }
+        return Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) => _bumpIdle(),
+          child: _VaultContents(
+            onLock: _lockNow,
+            onChangePin: () => setState(() => _changingPin = true),
+            bioKind: _bioKind,
+            bioOn: _bioOn,
+            onBioChanged: _setBiometric,
+          ),
+        );
+    }
+  }
+}
+
+const _vaultKeyForReset = 'scamshield_vault_notes';
+
+class _VaultContents extends StatefulWidget {
+  const _VaultContents({
+    required this.onLock,
+    required this.onChangePin,
+    required this.bioKind,
+    required this.bioOn,
+    required this.onBioChanged,
+  });
+
+  final VoidCallback onLock;
+  final VoidCallback onChangePin;
+  final BiometricKind bioKind;
+  final bool bioOn;
+  final ValueChanged<bool> onBioChanged;
+
+  @override
+  State<_VaultContents> createState() => _VaultContentsState();
+}
+
+class _VaultContentsState extends State<_VaultContents> {
   static const _storage = FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
   );
@@ -390,12 +633,40 @@ class _SafeVaultScreenState extends State<SafeVaultScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Safe Vault',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+        title: Text(
+          LocalizationService.tr('vault_title'),
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
         ),
         centerTitle: false,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.lock_outline_rounded),
+            color: AppColors.primary,
+            tooltip: LocalizationService.tr('vault_lock_now'),
+            onPressed: widget.onLock,
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            onSelected: (v) {
+              if (v == 'pin') widget.onChangePin();
+              if (v == 'bio') widget.onBioChanged(!widget.bioOn);
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'pin',
+                child: Text(LocalizationService.tr('vault_change_pin')),
+              ),
+              if (widget.bioKind != BiometricKind.none)
+                PopupMenuItem(
+                  value: 'bio',
+                  child: Text(
+                    widget.bioOn
+                        ? LocalizationService.tr('vault_bio_off')
+                        : LocalizationService.tr('vault_menu_bio'),
+                  ),
+                ),
+            ],
+          ),
           if (_notes.isNotEmpty)
             IconButton(
               icon: Icon(
