@@ -72,6 +72,7 @@ class _SafeVaultScreenState extends State<SafeVaultScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _setSecure(true);
     _start();
   }
 
@@ -79,7 +80,21 @@ class _SafeVaultScreenState extends State<SafeVaultScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _idle?.cancel();
+    _setSecure(false);
     super.dispose();
+  }
+
+  static const _securityChannel = MethodChannel(
+    'com.example.scamshield/security',
+  );
+
+  /// Blocks screenshots and the recent-apps preview while the vault screen is
+  /// open (Android FLAG_SECURE). Best effort: where the platform has no such
+  /// call (tests, other platforms), nothing happens.
+  Future<void> _setSecure(bool on) async {
+    try {
+      await _securityChannel.invokeMethod('setSecure', {'on': on});
+    } catch (_) {}
   }
 
   Future<void> _start() async {
@@ -256,6 +271,10 @@ class _SafeVaultScreenState extends State<SafeVaultScreen>
           behavior: HitTestBehavior.translucent,
           onPointerDown: (_) => _bumpIdle(),
           child: _VaultContents(
+            lock: _lock,
+            pinLength: _pinLen,
+            bioKind2: _bioOn ? _bioKind : BiometricKind.none,
+            onReset: _resetEverything,
             onLock: _lockNow,
             onChangePin: () => setState(() => _changingPin = true),
             bioKind: _bioKind,
@@ -267,10 +286,19 @@ class _SafeVaultScreenState extends State<SafeVaultScreen>
   }
 }
 
+/// How long after opening (or the last re-check) a secret can be shown or
+/// copied without asking for the PIN again.
+@visibleForTesting
+Duration vaultRecheckGrace = const Duration(seconds: 60);
+
 const _vaultKeyForReset = 'scamshield_vault_notes';
 
 class _VaultContents extends StatefulWidget {
   const _VaultContents({
+    required this.lock,
+    required this.pinLength,
+    required this.bioKind2,
+    required this.onReset,
     required this.onLock,
     required this.onChangePin,
     required this.bioKind,
@@ -278,6 +306,12 @@ class _VaultContents extends StatefulWidget {
     required this.onBioChanged,
   });
 
+  final VaultLockService lock;
+  final int pinLength;
+
+  /// Biometric kind to offer when re-checking, none if it is turned off.
+  final BiometricKind bioKind2;
+  final Future<void> Function() onReset;
   final VoidCallback onLock;
   final VoidCallback onChangePin;
   final BiometricKind bioKind;
@@ -390,7 +424,46 @@ class _VaultContentsState extends State<_VaultContents> {
 
   bool _isShown(VaultNote n) => _showAll || _revealed.containsKey(n.id);
 
-  void _toggleReveal(VaultNote n) {
+  /// Seeing or copying a secret needs the PIN (or fingerprint/face) again if
+  /// the vault was opened, or last re-checked, more than a minute ago. Being
+  /// inside the vault is not enough: a phone left open on a table should not
+  /// give up every password to whoever picks it up.
+  DateTime _lastAuth = DateTime.now();
+
+  Future<bool> _stepUp() async {
+    if (DateTime.now().difference(_lastAuth) < vaultRecheckGrace) return true;
+    final ok = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (ctx) => Scaffold(
+          appBar: AppBar(title: Text(LocalizationService.tr('vault_recheck'))),
+          body: VaultUnlockView(
+            service: widget.lock,
+            length: widget.pinLength,
+            biometric: widget.bioKind2,
+            onUnlocked: () => Navigator.of(ctx).pop(true),
+            onReset: () async {
+              Navigator.of(ctx).pop(false);
+              await widget.onReset();
+            },
+          ),
+        ),
+      ),
+    );
+    if (ok == true) _lastAuth = DateTime.now();
+    return ok == true;
+  }
+
+  Future<void> _toggleShowAll() async {
+    if (!_showAll && !await _stepUp()) return;
+    if (!mounted) return;
+    setState(() => _showAll = !_showAll);
+  }
+
+  Future<void> _toggleReveal(VaultNote n) async {
+    final hiding = _revealed.containsKey(n.id);
+    if (!hiding && !await _stepUp()) return;
+    if (!mounted) return;
     setState(() {
       final t = _revealed.remove(n.id);
       if (t != null) {
@@ -405,6 +478,7 @@ class _VaultContentsState extends State<_VaultContents> {
   }
 
   Future<void> _copy(VaultNote n) async {
+    if (!await _stepUp()) return;
     await Clipboard.setData(ClipboardData(text: n.content));
     _clipboardTimer?.cancel();
     _clipboardTimer = Timer(_clipboardFor, () async {
@@ -673,7 +747,7 @@ class _VaultContentsState extends State<_VaultContents> {
                 _showAll ? Icons.visibility : Icons.visibility_off,
                 color: AppColors.primary,
               ),
-              onPressed: () => setState(() => _showAll = !_showAll),
+              onPressed: _toggleShowAll,
               tooltip: _showAll ? 'Hide all' : 'Show all',
             ),
           if (_notes.isNotEmpty)

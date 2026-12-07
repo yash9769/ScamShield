@@ -72,6 +72,8 @@ dependencies:
   # built-in equivalent for. Pure Dart with no platform setup required.
   cryptography: ^2.9.0
   local_auth: ^3.0.2
+  share_plus: ^12.0.2
+  flutter_tts: ^4.2.5
 
 dev_dependencies:
   flutter_test:

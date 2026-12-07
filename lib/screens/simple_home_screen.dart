@@ -25,7 +25,9 @@ import 'apk_scan_screen.dart';
 import 'how_we_check_screen.dart';
 import 'safe_vault_screen.dart';
 import 'scan_screen.dart';
+import 'number_check_screen.dart';
 import '../widgets/ui_kit.dart';
+import '../widgets/result_actions.dart';
 import '../services/api_service.dart';
 import '../services/scam_detector.dart';
 import '../services/simple_mode_service.dart';
@@ -224,11 +226,31 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
               if (_result != null) ...[
                 const SizedBox(height: 28),
                 _buildVerdict(_result!),
+                const SizedBox(height: 12),
+                ReadAloudButton(text: _spokenVerdict(_result!), large: true),
+                if (_result!.classification != ScamClassification.safe) ...[
+                  const SizedBox(height: 12),
+                  WarnFamilyButton(
+                    classification: _result!.classification.name,
+                    original: _controller.text,
+                    summary: _result!.summary,
+                    large: true,
+                  ),
+                ],
               ],
               const SizedBox(height: 28),
               Text(_t('sm_else'), style: AppText.heading),
               const SizedBox(height: 12),
               _buildChoices(),
+              TextButton.icon(
+                onPressed: () => _open(const NumberCheckScreen()),
+                icon: const Icon(Icons.phone_in_talk_outlined),
+                label: Text(
+                  _t('ho_num_t'),
+                  style: const TextStyle(fontSize: 18),
+                ),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 56)),
+              ),
               const SizedBox(height: 28),
               TextButton(
                 onPressed: () => _open(const HowWeCheckScreen()),
@@ -419,6 +441,14 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
             ),
     );
   }
+
+  String _spokenVerdict(AnalysisResult result) =>
+      switch (result.classification) {
+        ScamClassification.scam => '${_t('sm_scam_h')}. ${_t('sm_scam_a')}',
+        ScamClassification.suspicious =>
+          '${_t('sm_susp_h')}. ${_t('sm_susp_a')}',
+        ScamClassification.safe => '${_t('sm_safe_h')}. ${_t('sm_safe_a')}',
+      };
 
   Widget _buildVerdict(AnalysisResult result) {
     // The verdict, and what to do about it. No score, no percentage, no

@@ -78,7 +78,19 @@ class MainActivity : FlutterFragmentActivity() {
             }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
-            if (call.method == "checkDeviceIntegrity") {
+            if (call.method == "setSecure") {
+                // FLAG_SECURE: no screenshots, screen recording, or preview in
+                // the recent-apps list while the Safe Vault is open.
+                val on = call.argument<Boolean>("on") ?: false
+                runOnUiThread {
+                    if (on) {
+                        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                }
+                result.success(true)
+            } else if (call.method == "checkDeviceIntegrity") {
                 val isRooted = checkRootMethod1() || checkRootMethod2()
                 val isEmulator = checkIsEmulator()
                 

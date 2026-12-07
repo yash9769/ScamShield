@@ -90,3 +90,4 @@ design/.scamshield_ui.embedded.html
 design/.preview.html
 
 !server/reported_cases.json
+!server/message_corpus.json

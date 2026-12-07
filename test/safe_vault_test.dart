@@ -136,6 +136,55 @@ void main() {
     await tester.pump(const Duration(seconds: 40));
   });
 
+  testWidgets('showing or copying a secret asks for the PIN again', (
+    tester,
+  ) async {
+    final store = _Store();
+    store.data[_key] = json.encode([_note('a', 'Card PIN', '4821')]);
+    await _open(tester, store);
+    vaultRecheckGrace = Duration.zero;
+    addTearDown(() => vaultRecheckGrace = const Duration(seconds: 60));
+
+    await tester.tap(find.byTooltip('Show'));
+    await _settle(tester);
+    expect(find.text('Confirm it is you'), findsOneWidget);
+    expect(find.text('4821'), findsNothing);
+
+    // The wrong PIN reveals nothing.
+    for (final d in '1111'.split('')) {
+      await tester.tap(find.text(d));
+      await tester.pump();
+    }
+    await _settle(tester);
+    expect(find.text('4821'), findsNothing);
+    expect(find.text('Confirm it is you'), findsOneWidget);
+
+    for (final d in '7391'.split('')) {
+      await tester.tap(find.text(d));
+      await tester.pump();
+    }
+    await _settle(tester);
+    expect(find.text('Confirm it is you'), findsNothing);
+    expect(find.text('4821'), findsOneWidget);
+
+    // Copy asks too, and nothing is copied until it passes.
+    String? copied;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        });
+    await tester.tap(find.byTooltip('Copy'));
+    await _settle(tester);
+    expect(find.text('Confirm it is you'), findsOneWidget);
+    expect(copied, isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 40));
+  });
+
   testWidgets('a name is required, and the dialog says so', (tester) async {
     final store = _Store();
     await _open(tester, store);

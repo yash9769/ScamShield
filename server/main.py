@@ -731,7 +731,7 @@ OFFICIAL_DEMAND_RE = re.compile(
 # Money demanded up front to release a prize, loan, parcel or job.
 ADVANCE_FEE_RE = re.compile(
     r'\b(processing|registration|clearance|release|delivery|activation|verification|customs)\s+(fee|fees|charge|charges)\b'
-    r'|\b(pay|deposit|transfer|send)\b[^.]{0,30}\b(fee|charges?|tax)\b[^.]{0,30}\b(to\s+)?(claim|release|receive|activate|unlock)\b',
+    r'|\b(pay|deposit|transfer|send)\b[^.]{0,30}\b(fee|charges?|tax|gst)\b[^.]{0,30}\b(to\s+)?(claim|release|receive|activate|unlock)\b',
     re.IGNORECASE)
 
 
@@ -754,6 +754,23 @@ def _keyword_hits(keywords: list, lower: str) -> list:
 
 
 PHONE_RE = re.compile(r'(\+?\d[\d\s\-(.)]{7,}\d)')
+
+# ── Patterns added from a corpus of realistic Indian scam messages ───────────
+# (kept identical to lib/services/scam_detector.dart; server/message_corpus.json
+# is the shared test set that checks both)
+_EARNINGS_RE = re.compile(r'\bearn\b.{0,40}\b(per|a|every)\s+(day|week)\b|\bearn\b.{0,40}\b(daily|weekly)\b|\b(task|registration)\s+deposit\b|\b(like|rate|rating)\b.{0,30}\b(videos?|hotels?|products?|reviews?)\b.{0,40}\bearn\b', re.IGNORECASE)
+_MISTAKE_RE = re.compile(r'\bby\s+(a\s+)?mistake\b.{0,80}\b(send|return|refund|transfer|give)\b.{0,30}\bback\b', re.IGNORECASE)
+_APK_RE = re.compile(r'\.apk\b', re.IGNORECASE)
+_INSTALL_RE = re.compile(r'\b(install|download)\b.{0,25}\b(app|apk)\b', re.IGNORECASE)
+_REMOTE_RE = re.compile(r'\b(anydesk|teamviewer|quicksupport|rustdesk|airdroid|alpemix|aweray)\b', re.IGNORECASE)
+_REWARD_RE = re.compile(r'\b(claim|redeem|scratch)\b.{0,40}\b(reward|gift|prize|cashback|iphone)\b|\b(scratch|claim)\s+now\b|\byou\s+(have\s+)?won\b.{0,40}\b(iphone|gift|rs|lakh|prize)', re.IGNORECASE)
+_INVEST_RE = re.compile(r'\b\d{3,4}\s*%\s*(guaranteed\s+)?(returns?|profit)\b|\bguaranteed\s+returns?\b|\bdoubl\w*\b.{0,25}\b(money|btc|bitcoin|crypto|investment|offer)\b|\b(vip|premium)\s+(stock|trading|signal|tips?)\s+(group|channel)\b|\b(send|deposit)\b.{0,30}\b(btc|bitcoin|eth|usdt)\b', re.IGNORECASE)
+_EMERGENCY_A_RE = re.compile(r'\b(stuck|stranded)\b.{0,30}\b(abroad|airport|hospital|foreign)\b|\blost\s+my\s+(wallet|phone|passport)\b|\bin\s+(a\s+)?hospital\b', re.IGNORECASE)
+_EMERGENCY_B_RE = re.compile(r'\b(send|transfer|pay)\b.{0,30}\b(rs\.?|₹|upi|money|\d{3,})', re.IGNORECASE)
+_LOCK_RE = re.compile(r'\b(account|netbanking|net\s+banking|card|wallet|upi|kyc)\b.{0,40}\b(locked|blocked|suspended|deactivated|frozen|expired|pending)\b', re.IGNORECASE)
+_REFUND_RE = re.compile(r'\brefund\b.{0,60}\b(pending|approved|on\s+hold|credited)\b|\b(pending|approved)\b.{0,30}\brefund\b', re.IGNORECASE)
+_DELIVERED_OTP_RE = re.compile(r"\b(otp|code|password)\b.{0,60}\bis\s+\d{4,8}\b|\b\d{4,8}\s+is\s+(your|the)\b", re.IGNORECASE)
+_DO_NOT_SHARE_RE = re.compile(r"\b(do\s+not|never|don'?t)\s+share\b", re.IGNORECASE)
 
 def heuristic_analyze(text: str) -> AnalysisResult:
     lower   = text.lower()
@@ -862,6 +879,32 @@ def heuristic_analyze(text: str) -> AnalysisResult:
                         "Real prizes and refunds never require paying first.",
             scoreContribution=pts, iconCategory=IconCategory.financial))
 
+
+    has_link = bool(url_m or short_m)
+    extra = [
+        (_EARNINGS_RE.search(text) is not None, 35, 'Too-good-to-be-true earnings', 'Promises large daily or weekly pay for simple tasks, or asks for a deposit to start. This is the common "task / part-time job" scam.', IconCategory.financial, None),
+        (_MISTAKE_RE.search(text) is not None, 45, '"Sent by mistake" request', 'Someone says they sent you money by mistake and asks for it back. Check your own bank statement first: the "credit" is often fake.', IconCategory.manipulation, None),
+        (_APK_RE.search(text) is not None, 40, 'Asks you to install an app file', 'A link to an .apk file installs software from outside the Play Store. Banks and government offices never ask for this.', IconCategory.link, None),
+        (_INSTALL_RE.search(text) is not None, 30, 'Asks you to install an app', 'Messages that push you to install an app to fix a bill, fine or account are a common way to plant spyware.', IconCategory.suspicious, 'link_or_reasons'),
+        (_REMOTE_RE.search(text) is not None, 45, 'Remote-access app', 'Asks you to install a screen-sharing app. This lets a stranger see your screen and OTPs and move your money.', IconCategory.manipulation, None),
+        (_REWARD_RE.search(text) is not None, 30, 'Reward to claim', 'Pushes you to claim a reward or gift through a link. Real rewards do not need a link from an unknown message.', IconCategory.suspicious, 'link'),
+        (_INVEST_RE.search(text) is not None, 40, 'Investment that promises profit', 'Guaranteed or doubled returns do not exist. This is the pattern of crypto and stock-tip fraud.', IconCategory.financial, None),
+        (_LOCK_RE.search(text) is not None, 25, 'Account "problem" with a link', 'Says your account or KYC has a problem and sends you to a link. Banks do not fix accounts through links in messages.', IconCategory.urgency, 'link'),
+        (_REFUND_RE.search(text) is not None, 25, 'Refund with a link', 'A refund you did not ask for, to be claimed through a link or by entering bank details.', IconCategory.financial, 'link'),
+        (_EMERGENCY_A_RE.search(text) is not None and _EMERGENCY_B_RE.search(text) is not None,
+         40, 'Urgent money request from "family"', 'A relative or friend in trouble who needs money sent right now, on an unfamiliar number or UPI id. Call them on their usual number before sending anything.', IconCategory.manipulation, None),
+    ]
+    for hit, pts, label, desc, icon, needs in extra:
+        if not hit:
+            continue
+        if needs == 'link' and not has_link:
+            continue
+        if needs == 'link_or_reasons' and not (has_link or reasons):
+            continue
+        score += pts
+        reasons.append(DetectionReason(label=label, description=desc,
+            scoreContribution=pts, iconCategory=icon))
+
     manip = _keyword_hits(MANIPULATION_KW, lower)
     if manip:
         pts = min(len(manip) * 8, 20); score += pts
@@ -884,6 +927,13 @@ def heuristic_analyze(text: str) -> AnalysisResult:
         reasons.append(DetectionReason(label="Embedded Phone Number",
             description=f"Found {len(phones)} phone number(s). Scammers embed numbers for direct voice contact with victims.",
             scoreContribution=5, iconCategory=IconCategory.suspicious))
+
+    # A genuine OTP message: the code is delivered, the usual "do not share"
+    # warning is present, nothing asks for it and there is no link. Words like
+    # "transaction" and "Amazon" in it must not push it into "suspicious".
+    if (_DELIVERED_OTP_RE.search(text) and _DO_NOT_SHARE_RE.search(text)
+            and not _asks_for_otp(text) and not has_link):
+        score = min(score, 20)
 
     score = min(score, 100)
 

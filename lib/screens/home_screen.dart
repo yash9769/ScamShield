@@ -36,6 +36,7 @@ import '../data/models/scan_record.dart';
 import '../services/data_change_notifier.dart';
 import 'cybercrime_screen.dart';
 import 'trends_screen.dart';
+import 'number_check_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   /// Switches the app to the Scan tab. MainNavigation passes it; on its own
@@ -378,6 +379,15 @@ class _HomeScreenState extends State<HomeScreen> {
           title: _t('ho_simple_t'),
           subtitle: _t('ho_simple_s'),
           onTap: () => SimpleModeService.setEnabled(true),
+        ),
+        AppListRow(
+          icon: Icons.phone_in_talk_outlined,
+          title: _t('ho_num_t'),
+          subtitle: _t('ho_num_s'),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const NumberCheckScreen()),
+          ),
         ),
         AppListRow(
           icon: Icons.fact_check_outlined,

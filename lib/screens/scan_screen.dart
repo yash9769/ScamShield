@@ -14,6 +14,7 @@ import '../services/share_intent_service.dart';
 import '../services/community_report_service.dart';
 import '../services/cloud_account_service.dart';
 import '../services/verdict_feedback_service.dart';
+import '../widgets/result_actions.dart';
 import '../services/backend_config.dart';
 import '../widgets/report_wrong_answer_sheet.dart';
 import '../services/localization_service.dart';
@@ -1048,6 +1049,14 @@ class _ScanScreenState extends State<ScanScreen>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _feedbackCard(flagged),
+        if (flagged && !_resultIsExample) ...[
+          WarnFamilyButton(
+            classification: r.classification.name,
+            original: _analyzedText,
+            summary: r.summary,
+          ),
+          const SizedBox(height: 8),
+        ],
         if (!_resultIsExample)
           TextButton.icon(
             onPressed: _reportWrongAnswer,

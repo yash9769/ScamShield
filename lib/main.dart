@@ -28,6 +28,7 @@ import 'services/home_widget_service.dart';
 import 'services/data_change_notifier.dart';
 import 'screens/simple_home_screen.dart';
 import 'services/error_reporter_service.dart';
+import 'services/sms_screening_service.dart';
 import 'screens/consent_screen.dart';
 import 'data/repositories/scan_repository.dart';
 import 'data/repositories/preferences_repository.dart';
@@ -91,6 +92,7 @@ void main() async {
     if (!kIsWeb) {
       unawaited(_safeExecute(PushNotificationService.init));
       unawaited(_safeExecute(VerdictFeedbackService.flushPending));
+      unawaited(_safeExecute(SmsScreeningService.initIfEnabled));
       DataChangeNotifier.version.addListener(HomeWidgetService.refreshSoon);
       unawaited(_safeExecute(HomeWidgetService.refresh));
     }
