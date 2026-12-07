@@ -1,0 +1,58 @@
+<template>
+<style>
+@font-face{font-family:'Plex';font-weight:400;src:url('assets/fonts/IBMPlexSans-Regular.ttf')}
+@font-face{font-family:'Plex';font-weight:500;src:url('assets/fonts/IBMPlexSans-Medium.ttf')}
+@font-face{font-family:'Plex';font-weight:600;src:url('assets/fonts/IBMPlexSans-SemiBold.ttf')}
+@font-face{font-family:'Plex';font-weight:700;src:url('assets/fonts/IBMPlexSans-Bold.ttf')}
+#root{position:absolute;inset:0;overflow:hidden;font-family:'Plex',sans-serif;color:#F4F7FF;
+  background:radial-gradient(1300px 800px at 28% 18%, var(--tint,#1E45B455), transparent 60%),linear-gradient(160deg,#101F45,#0A1430 62%)}
+#root .grid{position:absolute;inset:0;opacity:.35;background-image:linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px);background-size:96px 96px;
+  -webkit-mask-image:radial-gradient(ellipse at 50% 40%,#000 20%,transparent 75%);mask-image:radial-gradient(ellipse at 50% 40%,#000 20%,transparent 75%)}
+.eyebrow{font-weight:600;font-size:34px;letter-spacing:3px;text-transform:uppercase}
+.h1{font-weight:700;font-size:92px;line-height:1.06;letter-spacing:-2px}
+.p{font-weight:500;font-size:44px;line-height:1.3;color:#9FB0D6}
+.chip{display:inline-flex;align-items:center;gap:18px;padding:16px 28px;border-radius:999px;font-weight:600;font-size:38px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.chip i{width:16px;height:16px;border-radius:8px;background:var(--c);display:block}
+.red{--c:#FF5A5F;color:#FF5A5F}.green{--c:#34C38F;color:#34C38F}.blue{--c:#4A7BFF;color:#6C96FF}.amber{--c:#FFB547;color:#FFB547}.gold{--c:#FFD88A;color:#FFD88A}
+.chip{color:#F4F7FF}
+.phone{position:absolute;border-radius:70px;background:#05070D;padding:16px;box-shadow:0 60px 140px rgba(0,0,0,.6),0 0 0 2px #26324f}
+.phone .scr{position:relative;width:100%;height:100%;border-radius:54px;overflow:hidden;background:#fff}
+.phone img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block}
+.cursor{position:absolute;left:0;top:0;width:84px;height:84px;z-index:50;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))}
+.ring{position:absolute;left:0;top:0;width:90px;height:90px;border-radius:50%;border:5px solid #fff;z-index:49;opacity:0}
+</style>
+<div id="root" data-composition-id="how" data-width="1920" data-height="1080">
+<div class="grid"></div>
+
+<div id="how-body" class="clip" data-start="0" data-duration="8.6">
+ <div style="position:absolute;left:150px;top:150px">
+  <div id="hw-e" class="eyebrow blue">How it decides</div>
+  <div id="hw-h" class="h1" style="margin-top:14px;font-size:84px">Three layers, in order.</div>
+ </div>
+ <div id="hw-n1" style="position:absolute;left:150px;top:430px;width:480px;height:360px;border-radius:38px;border:2px solid var(--c);background:rgba(255,255,255,.06);padding:46px 40px" class="green"><div style="width:78px;height:78px;border-radius:39px;background:var(--c);color:#0A1430;font-weight:700;font-size:46px;display:flex;align-items:center;justify-content:center">1</div><div style="font-weight:700;font-size:58px;color:#F4F7FF;margin-top:28px">Phone rules</div><div style="font-weight:500;font-size:36px;color:#9FB0D6;margin-top:10px;line-height:1.25">Offline. Instant. Always works.</div></div>
+ <div id="hw-n2" style="position:absolute;left:720px;top:430px;width:480px;height:360px;border-radius:38px;border:2px solid var(--c);background:rgba(255,255,255,.06);padding:46px 40px" class="blue"><div style="width:78px;height:78px;border-radius:39px;background:var(--c);color:#0A1430;font-weight:700;font-size:46px;display:flex;align-items:center;justify-content:center">2</div><div style="font-weight:700;font-size:58px;color:#F4F7FF;margin-top:28px">Server</div><div style="font-weight:500;font-size:36px;color:#9FB0D6;margin-top:10px;line-height:1.25">Same rules, plus link checks.</div></div>
+ <div id="hw-n3" style="position:absolute;left:1290px;top:430px;width:480px;height:360px;border-radius:38px;border:2px solid var(--c);background:rgba(255,255,255,.06);padding:46px 40px" class="amber"><div style="width:78px;height:78px;border-radius:39px;background:var(--c);color:#0A1430;font-weight:700;font-size:46px;display:flex;align-items:center;justify-content:center">3</div><div style="font-weight:700;font-size:58px;color:#F4F7FF;margin-top:28px">AI chain</div><div style="font-weight:500;font-size:36px;color:#9FB0D6;margin-top:10px;line-height:1.25">Only when the rules are unsure.</div></div>
+ <svg style="position:absolute;left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <path id="hw-a1" d="M640 610 H712" stroke="#9FB0D6" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="80" stroke-dashoffset="80"/>
+  <path id="hw-a2" d="M1210 610 H1282" stroke="#9FB0D6" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="80" stroke-dashoffset="80"/>
+ </svg>
+ <div id="hw-f" class="p" style="position:absolute;left:150px;top:870px;font-size:44px">Clear scam? AI is skipped. No internet? You still get a verdict.</div>
+</div>
+</div>
+<script>
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#root", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power1.out" }, 0);
+tl.to("#root", { opacity: 0, duration: 0.35, ease: "power1.in" }, 8.25);
+tl.fromTo("#hw-e", {opacity:0, y:40}, {opacity:1, y:0, duration:0.7, ease:"power3.out"}, 0.4);
+tl.fromTo("#hw-h", {opacity:0, y:40}, {opacity:1, y:0, duration:0.7, ease:"power3.out"}, 0.55);
+
+tl.fromTo("#hw-n1", {opacity:0, y:50}, {opacity:1, y:0, duration:.7, ease:"power3.out"}, 1.2);
+tl.to("#hw-a1", {strokeDashoffset:0, duration:.5, ease:"power2.out"}, 2.2);
+tl.fromTo("#hw-n2", {opacity:0, y:50}, {opacity:1, y:0, duration:.7, ease:"power3.out"}, 2.5);
+tl.to("#hw-a2", {strokeDashoffset:0, duration:.5, ease:"power2.out"}, 3.5);
+tl.fromTo("#hw-n3", {opacity:0, y:50}, {opacity:1, y:0, duration:.7, ease:"power3.out"}, 3.8);
+tl.fromTo("#hw-f", {opacity:0, y:24}, {opacity:1, y:0, duration:0.7, ease:"power3.out"}, 4.8);
+
+window.__timelines["how"] = tl;
+</script>
+</template>

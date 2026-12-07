@@ -1,0 +1,61 @@
+<template>
+<style>
+@font-face{font-family:'Plex';font-weight:400;src:url('assets/fonts/IBMPlexSans-Regular.ttf')}
+@font-face{font-family:'Plex';font-weight:500;src:url('assets/fonts/IBMPlexSans-Medium.ttf')}
+@font-face{font-family:'Plex';font-weight:600;src:url('assets/fonts/IBMPlexSans-SemiBold.ttf')}
+@font-face{font-family:'Plex';font-weight:700;src:url('assets/fonts/IBMPlexSans-Bold.ttf')}
+#root{position:absolute;inset:0;overflow:hidden;font-family:'Plex',sans-serif;color:#F4F7FF;
+  background:radial-gradient(1300px 800px at 28% 18%, var(--tint,#1E45B455), transparent 60%),linear-gradient(160deg,#101F45,#0A1430 62%)}
+#root .grid{position:absolute;inset:0;opacity:.35;background-image:linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px);background-size:96px 96px;
+  -webkit-mask-image:radial-gradient(ellipse at 50% 40%,#000 20%,transparent 75%);mask-image:radial-gradient(ellipse at 50% 40%,#000 20%,transparent 75%)}
+.eyebrow{font-weight:600;font-size:34px;letter-spacing:3px;text-transform:uppercase}
+.h1{font-weight:700;font-size:92px;line-height:1.06;letter-spacing:-2px}
+.p{font-weight:500;font-size:44px;line-height:1.3;color:#9FB0D6}
+.chip{display:inline-flex;align-items:center;gap:18px;padding:16px 28px;border-radius:999px;font-weight:600;font-size:38px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.chip i{width:16px;height:16px;border-radius:8px;background:var(--c);display:block}
+.red{--c:#FF5A5F;color:#FF5A5F}.green{--c:#34C38F;color:#34C38F}.blue{--c:#4A7BFF;color:#6C96FF}.amber{--c:#FFB547;color:#FFB547}.gold{--c:#FFD88A;color:#FFD88A}
+.chip{color:#F4F7FF}
+.phone{position:absolute;border-radius:70px;background:#05070D;padding:16px;box-shadow:0 60px 140px rgba(0,0,0,.6),0 0 0 2px #26324f}
+.phone .scr{position:relative;width:100%;height:100%;border-radius:54px;overflow:hidden;background:#fff}
+.phone img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block}
+.cursor{position:absolute;left:0;top:0;width:84px;height:84px;z-index:50;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))}
+.ring{position:absolute;left:0;top:0;width:90px;height:90px;border-radius:50%;border:5px solid #fff;z-index:49;opacity:0}
+#root{--tint:#FF5A5F55}</style>
+<div id="root" data-composition-id="sms" data-width="1920" data-height="1080">
+<div class="grid"></div>
+
+<div id="sms-body" class="clip" data-start="0" data-duration="10.5">
+ <div style="position:absolute;left:130px;top:170px;width:760px">
+  <div id="sm-e" class="eyebrow red">The problem</div>
+  <div id="sm-h" class="h1" style="margin-top:14px">It looks like<br>your bank.</div>
+  <div id="sm-p" class="p" style="margin-top:22px">You have seconds to decide.</div>
+ </div>
+ <div style="position:absolute;left:130px;top:640px;display:flex;flex-direction:column;gap:22px">
+  <div id="sm-c1" class="chip red"><i></i>Fake urgency</div>
+  <div id="sm-c2" class="chip red"><i></i>A hidden link</div>
+  <div id="sm-c3" class="chip red"><i></i>Asks for your OTP</div>
+ </div>
+ <div style="position:absolute;left:990px;top:210px;width:800px">
+  <div id="sm-from" style="font-weight:500;font-size:30px;color:#9FB0D6;letter-spacing:1px;margin-bottom:14px">VM-KYCBNK · now</div>
+  <div id="sm-card" style="background:#fff;color:#16213a;white-space:pre-wrap;border-radius:38px;border-top-left-radius:8px;padding:50px 52px;font-weight:500;font-size:48px;line-height:1.4;min-height:520px;box-shadow:0 40px 100px rgba(0,0,0,.5)"><span class="ch">D</span><span class="ch">e</span><span class="ch">a</span><span class="ch">r</span><span class="ch"> </span><span class="ch">c</span><span class="ch">u</span><span class="ch">s</span><span class="ch">t</span><span class="ch">o</span><span class="ch">m</span><span class="ch">e</span><span class="ch">r</span><span class="ch">,</span><span class="ch"> </span><span class="ch">y</span><span class="ch">o</span><span class="ch">u</span><span class="ch">r</span><span class="ch"> </span><span class="m1" style="border-radius:6px;padding:0 3px;border-bottom:5px solid transparent;white-space:pre-wrap"><span class="ch">K</span><span class="ch">Y</span><span class="ch">C</span><span class="ch"> </span><span class="ch">w</span><span class="ch">i</span><span class="ch">l</span><span class="ch">l</span><span class="ch"> </span><span class="ch">e</span><span class="ch">x</span><span class="ch">p</span><span class="ch">i</span><span class="ch">r</span><span class="ch">e</span><span class="ch"> </span><span class="ch">t</span><span class="ch">o</span><span class="ch">d</span><span class="ch">a</span><span class="ch">y</span></span><span class="ch">.</span><span class="ch"> </span><span class="ch">C</span><span class="ch">l</span><span class="ch">i</span><span class="ch">c</span><span class="ch">k</span><span class="ch"> </span><span class="m2" style="border-radius:6px;padding:0 3px;border-bottom:5px solid transparent;white-space:pre-wrap"><span class="ch">h</span><span class="ch">t</span><span class="ch">t</span><span class="ch">p</span><span class="ch">:</span><span class="ch">/</span><span class="ch">/</span><span class="ch">b</span><span class="ch">i</span><span class="ch">t</span><span class="ch">.</span><span class="ch">l</span><span class="ch">y</span><span class="ch">/</span><span class="ch">k</span><span class="ch">y</span><span class="ch">c</span><span class="ch">-</span><span class="ch">u</span><span class="ch">p</span><span class="ch">d</span><span class="ch">8</span></span><span class="ch"> </span><span class="ch">a</span><span class="ch">n</span><span class="ch">d</span><span class="ch"> </span><span class="m3" style="border-radius:6px;padding:0 3px;border-bottom:5px solid transparent;white-space:pre-wrap"><span class="ch">s</span><span class="ch">h</span><span class="ch">a</span><span class="ch">r</span><span class="ch">e</span><span class="ch"> </span><span class="ch">t</span><span class="ch">h</span><span class="ch">e</span><span class="ch"> </span><span class="ch">O</span><span class="ch">T</span><span class="ch">P</span></span><span class="ch"> </span><span class="ch">t</span><span class="ch">o</span><span class="ch"> </span><span class="ch">a</span><span class="ch">v</span><span class="ch">o</span><span class="ch">i</span><span class="ch">d</span><span class="ch"> </span><span class="ch">a</span><span class="ch">c</span><span class="ch">c</span><span class="ch">o</span><span class="ch">u</span><span class="ch">n</span><span class="ch">t</span><span class="ch"> </span><span class="ch">b</span><span class="ch">l</span><span class="ch">o</span><span class="ch">c</span><span class="ch">k</span><span class="ch">.</span></div>
+ </div>
+</div>
+</div>
+<script>
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#root", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power1.out" }, 0);
+tl.to("#root", { opacity: 0, duration: 0.35, ease: "power1.in" }, 10.15);
+tl.fromTo("#sm-e", {opacity:0, y:40}, {opacity:1, y:0, duration:0.7, ease:"power3.out"}, 0.4);
+tl.fromTo("#sm-h", {opacity:0, y:40}, {opacity:1, y:0, duration:0.7, ease:"power3.out"}, 0.55);
+tl.fromTo("#sm-p", {opacity:0, y:24}, {opacity:1, y:0, duration:0.7, ease:"power3.out"}, 1.0);
+tl.fromTo("#sm-from", {opacity:0, y:24}, {opacity:1, y:0, duration:0.7, ease:"power3.out"}, 0.7);
+tl.fromTo("#sm-card", {opacity:0, y:50}, {opacity:1, y:0, duration:0.7, ease:"power3.out"}, 0.8);
+
+gsap.set(".ch", {opacity:0});
+tl.to(".ch", {opacity:1, duration:.01, stagger:.045, ease:"none"}, 1.6);
+function mark(sel, at, cs){ tl.to(sel, {backgroundColor:"rgba(255,90,95,.28)", borderBottomColor:"#FF5A5F", duration:.35, ease:"power2.out"}, at); tl.fromTo(cs, {opacity:0, x:-40}, {opacity:1, x:0, duration:.5, ease:"power3.out"}, at); }
+mark(".m1", 5.2, "#sm-c1"); mark(".m2", 6.6, "#sm-c2"); mark(".m3", 8.0, "#sm-c3");
+
+window.__timelines["sms"] = tl;
+</script>
+</template>

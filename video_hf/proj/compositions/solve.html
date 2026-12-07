@@ -1,0 +1,73 @@
+<template>
+<style>
+@font-face{font-family:'Plex';font-weight:400;src:url('assets/fonts/IBMPlexSans-Regular.ttf')}
+@font-face{font-family:'Plex';font-weight:500;src:url('assets/fonts/IBMPlexSans-Medium.ttf')}
+@font-face{font-family:'Plex';font-weight:600;src:url('assets/fonts/IBMPlexSans-SemiBold.ttf')}
+@font-face{font-family:'Plex';font-weight:700;src:url('assets/fonts/IBMPlexSans-Bold.ttf')}
+#root{position:absolute;inset:0;overflow:hidden;font-family:'Plex',sans-serif;color:#F4F7FF;
+  background:radial-gradient(1300px 800px at 28% 18%, var(--tint,#1E45B455), transparent 60%),linear-gradient(160deg,#101F45,#0A1430 62%)}
+#root .grid{position:absolute;inset:0;opacity:.35;background-image:linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px);background-size:96px 96px;
+  -webkit-mask-image:radial-gradient(ellipse at 50% 40%,#000 20%,transparent 75%);mask-image:radial-gradient(ellipse at 50% 40%,#000 20%,transparent 75%)}
+.eyebrow{font-weight:600;font-size:34px;letter-spacing:3px;text-transform:uppercase}
+.h1{font-weight:700;font-size:92px;line-height:1.06;letter-spacing:-2px}
+.p{font-weight:500;font-size:44px;line-height:1.3;color:#9FB0D6}
+.chip{display:inline-flex;align-items:center;gap:18px;padding:16px 28px;border-radius:999px;font-weight:600;font-size:38px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.chip i{width:16px;height:16px;border-radius:8px;background:var(--c);display:block}
+.red{--c:#FF5A5F;color:#FF5A5F}.green{--c:#34C38F;color:#34C38F}.blue{--c:#4A7BFF;color:#6C96FF}.amber{--c:#FFB547;color:#FFB547}.gold{--c:#FFD88A;color:#FFD88A}
+.chip{color:#F4F7FF}
+.phone{position:absolute;border-radius:70px;background:#05070D;padding:16px;box-shadow:0 60px 140px rgba(0,0,0,.6),0 0 0 2px #26324f}
+.phone .scr{position:relative;width:100%;height:100%;border-radius:54px;overflow:hidden;background:#fff}
+.phone img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block}
+.cursor{position:absolute;left:0;top:0;width:84px;height:84px;z-index:50;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))}
+.ring{position:absolute;left:0;top:0;width:90px;height:90px;border-radius:50%;border:5px solid #fff;z-index:49;opacity:0}
+</style>
+<div id="root" data-composition-id="solve" data-width="1920" data-height="1080">
+<div class="grid"></div>
+
+<div id="solve-body" class="clip" data-start="0" data-duration="11" >
+ <div style="position:absolute;left:130px;top:150px;width:900px">
+  <div id="sv-e" class="eyebrow green">The solution</div>
+  <div id="sv-h1" class="h1" style="margin-top:14px;font-size:100px">Paste it.<br>Get a verdict.</div>
+  <div id="sv-h2" class="h1 gold" style="font-size:100px;margin-top:22px">With reasons.</div>
+ </div>
+ <div style="position:absolute;left:130px;top:640px;display:flex;flex-direction:column;gap:22px">
+  <div id="sv-c1" class="chip green"><i></i>Safe / Suspicious / Scam</div>
+  <div id="sv-c2" class="chip blue"><i></i>Reasons in plain words</div>
+  <div id="sv-c3" class="chip amber"><i></i>Works on your phone</div>
+ </div>
+ <div id="sv-ph" class="phone" style="left:1180px;top:110px;width:592px;height:839px">
+  <div class="scr"><img id="sv-home" src="assets/img/shot_home.png"><img id="sv-scan" src="assets/img/shot_scan.png" style="opacity:0"></div>
+ </div>
+ <div id="sv-ring" class="ring"></div>
+ <svg class="cursor" viewBox="0 0 24 24"><path d="M3 2l7.5 19 2.6-8.1L21 10.3z" fill="#fff" stroke="#0A1430" stroke-width="1.4" stroke-linejoin="round"/></svg>
+</div>
+</div>
+<script>
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#root", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power1.out" }, 0);
+tl.to("#root", { opacity: 0, duration: 0.35, ease: "power1.in" }, 10.65);
+tl.fromTo("#sv-e", {opacity:0, y:40}, {opacity:1, y:0, duration:0.7, ease:"power3.out"}, 0.4);
+tl.fromTo("#sv-h1", {opacity:0, y:40}, {opacity:1, y:0, duration:0.7, ease:"power3.out"}, 0.55);
+tl.fromTo("#sv-h2", {opacity:0, y:40}, {opacity:1, y:0, duration:0.7, ease:"power3.out"}, 1.2);
+
+tl.fromTo("#sv-ph", {opacity:0, y:80}, {opacity:1, y:0, duration:.9, ease:"power3.out"}, .5);
+
+gsap.set(".cursor", {x:1860, y:997, opacity:0});
+gsap.set("#sv-ring", {x:1431.237489397795, y:442.7258823529412});
+tl.to(".cursor", {opacity:1, duration:.3}, 2.0);
+tl.to(".cursor", {x:1462.237489397795, y:477.7258823529412, duration:1.1, ease:"power2.inOut"}, 2.0);
+tl.to(".cursor", {scale:.86, duration:.1, ease:"power1.in", transformOrigin:"14px 10px"}, 3.2);
+tl.to(".cursor", {scale:1, duration:.15, ease:"power1.out", transformOrigin:"14px 10px"}, 3.3);
+tl.fromTo("#sv-ring", {opacity:.9, scale:.4}, {opacity:0, scale:1.5, duration:.55, ease:"power2.out"}, 3.2);
+tl.set("#sv-ring", {opacity:0}, 0);
+tl.to("#sv-home", {opacity:0, duration:.25}, 3.3);
+tl.to("#sv-scan", {opacity:1, duration:.25}, 3.3);
+tl.to(".cursor", {opacity:0, duration:.3}, 3.7);
+tl.fromTo("#sv-c1", {opacity:0, x:-40}, {opacity:1, x:0, duration:.5, ease:"power3.out"}, 4.0);
+tl.fromTo("#sv-c2", {opacity:0, x:-40}, {opacity:1, x:0, duration:.5, ease:"power3.out"}, 5.2);
+tl.fromTo("#sv-c3", {opacity:0, x:-40}, {opacity:1, x:0, duration:.5, ease:"power3.out"}, 6.4);
+tl.to("#sv-ph", {x:-40, scale:1.12, transformOrigin:"50% 0%", duration:1.4, ease:"power2.inOut"}, 7.4);
+
+window.__timelines["solve"] = tl;
+</script>
+</template>

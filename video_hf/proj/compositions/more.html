@@ -1,0 +1,60 @@
+<template>
+<style>
+@font-face{font-family:'Plex';font-weight:400;src:url('assets/fonts/IBMPlexSans-Regular.ttf')}
+@font-face{font-family:'Plex';font-weight:500;src:url('assets/fonts/IBMPlexSans-Medium.ttf')}
+@font-face{font-family:'Plex';font-weight:600;src:url('assets/fonts/IBMPlexSans-SemiBold.ttf')}
+@font-face{font-family:'Plex';font-weight:700;src:url('assets/fonts/IBMPlexSans-Bold.ttf')}
+#root{position:absolute;inset:0;overflow:hidden;font-family:'Plex',sans-serif;color:#F4F7FF;
+  background:radial-gradient(1300px 800px at 28% 18%, var(--tint,#1E45B455), transparent 60%),linear-gradient(160deg,#101F45,#0A1430 62%)}
+#root .grid{position:absolute;inset:0;opacity:.35;background-image:linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px);background-size:96px 96px;
+  -webkit-mask-image:radial-gradient(ellipse at 50% 40%,#000 20%,transparent 75%);mask-image:radial-gradient(ellipse at 50% 40%,#000 20%,transparent 75%)}
+.eyebrow{font-weight:600;font-size:34px;letter-spacing:3px;text-transform:uppercase}
+.h1{font-weight:700;font-size:92px;line-height:1.06;letter-spacing:-2px}
+.p{font-weight:500;font-size:44px;line-height:1.3;color:#9FB0D6}
+.chip{display:inline-flex;align-items:center;gap:18px;padding:16px 28px;border-radius:999px;font-weight:600;font-size:38px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.chip i{width:16px;height:16px;border-radius:8px;background:var(--c);display:block}
+.red{--c:#FF5A5F;color:#FF5A5F}.green{--c:#34C38F;color:#34C38F}.blue{--c:#4A7BFF;color:#6C96FF}.amber{--c:#FFB547;color:#FFB547}.gold{--c:#FFD88A;color:#FFD88A}
+.chip{color:#F4F7FF}
+.phone{position:absolute;border-radius:70px;background:#05070D;padding:16px;box-shadow:0 60px 140px rgba(0,0,0,.6),0 0 0 2px #26324f}
+.phone .scr{position:relative;width:100%;height:100%;border-radius:54px;overflow:hidden;background:#fff}
+.phone img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block}
+.cursor{position:absolute;left:0;top:0;width:84px;height:84px;z-index:50;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))}
+.ring{position:absolute;left:0;top:0;width:90px;height:90px;border-radius:50%;border:5px solid #fff;z-index:49;opacity:0}
+</style>
+<div id="root" data-composition-id="more" data-width="1920" data-height="1080">
+<div class="grid"></div>
+
+<div id="more-body" class="clip" data-start="0" data-duration="8.4">
+ <div style="position:absolute;left:130px;top:150px;width:900px">
+  <div id="mr-e" class="eyebrow blue">Built for real life</div>
+  <div id="mr-h" class="h1" style="margin-top:14px;font-size:84px">Not just a score.<br>What to do next.</div>
+ </div>
+ <div style="position:absolute;left:130px;top:560px;display:flex;flex-direction:column;gap:22px">
+  <div id="mr-c1" class="chip blue"><i></i>Read it aloud, in 6 languages</div>
+  <div id="mr-c2" class="chip green"><i></i>Warn my family, in one tap</div>
+  <div id="mr-c3" class="chip gold"><i></i>Call 1930, the helpline</div>
+  <div id="mr-c4" class="chip amber"><i></i>Unknown number? Never called “safe”</div>
+  <div id="mr-c5" class="chip green"><i></i>Safe Vault: PIN, fingerprint, auto-lock</div>
+ </div>
+ <div id="mr-ph" class="phone" style="left:1180px;top:110px;width:592px;height:839px">
+  <div class="scr"><img id="mr-s1" src="assets/img/shot_simple.png"><img id="mr-s2" src="assets/img/shot_number.png" style="opacity:0"><img id="mr-s3" src="assets/img/shot_vault.png" style="opacity:0"></div>
+ </div>
+</div>
+</div>
+<script>
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#root", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power1.out" }, 0);
+tl.to("#root", { opacity: 0, duration: 0.35, ease: "power1.in" }, 8.05);
+tl.fromTo("#mr-e", {opacity:0, y:40}, {opacity:1, y:0, duration:0.7, ease:"power3.out"}, 0.4);
+tl.fromTo("#mr-h", {opacity:0, y:40}, {opacity:1, y:0, duration:0.7, ease:"power3.out"}, 0.55);
+
+tl.fromTo("#mr-ph", {opacity:0, y:80}, {opacity:1, y:0, duration:.9, ease:"power3.out"}, .6);
+[1.6, 2.4, 3.2].forEach((t, i) => tl.fromTo("#mr-c" + (i+1), {opacity:0, x:-40}, {opacity:1, x:0, duration:.5, ease:"power3.out"}, t));
+tl.to("#mr-s1", {opacity:0, duration:.35}, 4.3); tl.to("#mr-s2", {opacity:1, duration:.35}, 4.3);
+tl.fromTo("#mr-c4", {opacity:0, x:-40}, {opacity:1, x:0, duration:.5, ease:"power3.out"}, 4.5);
+tl.to("#mr-s2", {opacity:0, duration:.35}, 6.2); tl.to("#mr-s3", {opacity:1, duration:.35}, 6.2);
+tl.fromTo("#mr-c5", {opacity:0, x:-40}, {opacity:1, x:0, duration:.5, ease:"power3.out"}, 6.4);
+
+window.__timelines["more"] = tl;
+</script>
+</template>
