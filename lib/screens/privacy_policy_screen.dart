@@ -87,6 +87,16 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   'scanning continues to work using only the on-device engine.',
             ),
             _section(
+              'Reports about wrong answers and app errors',
+              '• Report a wrong answer: only if you tap it, review the text and press Send. '
+                  'We send that text (with phone numbers, emails, UPI ids and long numbers '
+                  'hidden), what ScamShield said, and what you say it should have said. It is '
+                  'not linked to you or your account, and is used only to fix and test the checks. \n'
+                  '• App error reports: when the app hits an unexpected error it sends the error '
+                  'name, a short technical message, the app version and your phone\'s operating '
+                  'system. It never includes what you scanned.',
+            ),
+            _section(
               'Screenshot and voice-note processing',
               'The current release does not upload screenshot image bytes or audio bytes for '
                   'analysis — screenshots are analysed by filename only, and voice-note upload is '

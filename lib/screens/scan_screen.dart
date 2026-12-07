@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
@@ -13,6 +14,8 @@ import '../services/share_intent_service.dart';
 import '../services/community_report_service.dart';
 import '../services/cloud_account_service.dart';
 import '../services/verdict_feedback_service.dart';
+import '../services/backend_config.dart';
+import '../widgets/report_wrong_answer_sheet.dart';
 import '../services/localization_service.dart';
 import '../data/models/scan_record.dart';
 import '../services/upi_parser.dart';
@@ -67,10 +70,17 @@ class _ScanScreenState extends State<ScanScreen>
   String? _analyzedText;
   VerdictAgreement? _feedbackGiven;
   bool _feedbackSending = false;
+  bool _resultIsExample = false;
+
+  /// The phone's own quick verdict, shown while a sleeping server wakes up.
+  AnalysisResult? _preview;
 
   @override
   void initState() {
     super.initState();
+    // A free host sleeps when idle. Waking it now means it is usually ready
+    // by the time someone has pasted a message.
+    BackendConfig.warmUp();
     _controller.addListener(() => setState(() {}));
     ShareIntentService.pending.addListener(_onSharedContent);
     // Handle content shared before this screen instance existed (e.g. a
@@ -217,6 +227,7 @@ class _ScanScreenState extends State<ScanScreen>
     setState(() {
       _isAnalyzing = true;
       _result = null;
+      _preview = null;
       _attachedName = label;
     });
 
@@ -256,6 +267,7 @@ class _ScanScreenState extends State<ScanScreen>
         // stable to hash: feedback is offered on text and link scans only.
         _analyzedText = null;
         _feedbackGiven = null;
+        _preview = null;
       });
       if (failed) {
         final what = isVoice ? 'voice note' : 'image';
@@ -278,9 +290,16 @@ class _ScanScreenState extends State<ScanScreen>
       return;
     }
 
+    AnalysisResult? preview;
+    if (!BackendConfig.isAwake) {
+      try {
+        preview = ScamDetector.analyze(text);
+      } catch (_) {}
+    }
     setState(() {
       _isAnalyzing = true;
       _result = null;
+      _preview = preview;
     });
 
     AnalysisResult result;
@@ -323,6 +342,8 @@ class _ScanScreenState extends State<ScanScreen>
         _reportSubmitted = false;
         _analyzedText = text;
         _feedbackGiven = null;
+        _resultIsExample = example;
+        _preview = null;
       });
       _maybeCheckCommunityReputation(text);
     }
@@ -830,28 +851,8 @@ class _ScanScreenState extends State<ScanScreen>
   /// and the copy named a provider that may not even be the one running —
   /// analysis falls back to Groq or to the on-device engine, and says so
   /// honestly now.
-  Widget _buildAnalyzingWidget() {
-    return AppCard(
-      padding: const EdgeInsets.symmetric(
-        vertical: AppSpacing.xxl,
-        horizontal: AppSpacing.lg,
-      ),
-      child: Row(
-        children: [
-          const SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: AppColors.primary,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Text(LocalizationService.tr('scan_analyzing'), style: AppText.body),
-        ],
-      ),
-    );
-  }
+  Widget _buildAnalyzingWidget() =>
+      AnalyzingCard(waking: !BackendConfig.isAwake, preview: _preview);
 
   /// The verdict — the single most important thing this app ever renders.
   ///
@@ -1043,6 +1044,35 @@ class _ScanScreenState extends State<ScanScreen>
     final r = _result!;
     final flagged = r.classification != ScamClassification.safe;
 
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _feedbackCard(flagged),
+        if (!_resultIsExample)
+          TextButton.icon(
+            onPressed: _reportWrongAnswer,
+            icon: const Icon(Icons.flag_outlined, size: 20),
+            label: const Text('Report a wrong answer'),
+            style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _reportWrongAnswer() async {
+    final text = _analyzedText;
+    final result = _result;
+    if (text == null || result == null) return;
+    await showReportWrongAnswerSheet(
+      context,
+      text: text,
+      shown: result.classification.name,
+      riskScore: result.riskScore,
+      source: _activeTab == 1 ? 'link' : 'text',
+    );
+  }
+
+  Widget _feedbackCard(bool flagged) {
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.xl),
       child: _feedbackGiven != null
@@ -1374,5 +1404,95 @@ class _ScanScreenState extends State<ScanScreen>
     }
     _controller.text = e.body;
     _analyze(source: 'Example', example: true);
+  }
+}
+
+/// Shown while a check runs. If the server may be asleep, says so after a few
+/// seconds and, when the phone's own rules already see a problem, shows that
+/// at once so nobody has to sit through the wait with no answer.
+@visibleForTesting
+class AnalyzingCard extends StatefulWidget {
+  const AnalyzingCard({super.key, required this.waking, this.preview});
+
+  final bool waking;
+  final AnalysisResult? preview;
+
+  @override
+  State<AnalyzingCard> createState() => AnalyzingCardState();
+}
+
+class AnalyzingCardState extends State<AnalyzingCard> {
+  Timer? _timer;
+  bool _slow = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.waking) {
+      _timer = Timer(const Duration(seconds: 3), () {
+        if (mounted) setState(() => _slow = true);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.preview;
+    // Only a warning is shown early. "No red flags yet" would read as safe
+    // before the deeper check has had its say.
+    final warn = p != null && p.classification != ScamClassification.safe;
+    return AppCard(
+      padding: const EdgeInsets.symmetric(
+        vertical: AppSpacing.xxl,
+        horizontal: AppSpacing.lg,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  LocalizationService.tr('scan_analyzing'),
+                  style: AppText.body,
+                ),
+              ),
+            ],
+          ),
+          if (_slow) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'Waking up our server. Free hosting sleeps when idle, so the '
+              'first check can take up to a minute. Later ones are quick.',
+              style: AppText.secondary,
+            ),
+          ],
+          if (_slow && warn) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'Meanwhile, a quick look on this phone: '
+              '${p.classification == ScamClassification.scam ? 'this looks like a scam' : 'this looks suspicious'}. '
+              'Do not tap links or share anything until the full check is done.',
+              style: AppText.body.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }

@@ -54,6 +54,7 @@ class ApiService {
           .timeout(BackendConfig.timeout(const Duration(seconds: 10)));
 
       if (response.statusCode == 200) {
+        BackendConfig.markAwake();
         final Map<String, dynamic> data = jsonDecode(response.body);
         return _parseAnalysisResult(data);
       } else {

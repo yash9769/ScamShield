@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'theme.dart';
@@ -28,6 +27,7 @@ import 'services/simple_mode_service.dart';
 import 'services/home_widget_service.dart';
 import 'services/data_change_notifier.dart';
 import 'screens/simple_home_screen.dart';
+import 'services/error_reporter_service.dart';
 import 'screens/consent_screen.dart';
 import 'data/repositories/scan_repository.dart';
 import 'data/repositories/preferences_repository.dart';
@@ -60,10 +60,9 @@ void main() async {
         ),
       );
     }
-    PlatformDispatcher.instance.onError = (error, stack) {
-      debugPrint('Uncaught async error: $error\n$stack');
-      return true;
-    };
+    // Also tells the ScamShield team (see ErrorReporterService), so a crash on
+    // someone else's phone is not invisible.
+    ErrorReporterService.install();
 
     // Initialize core services with error handling
     // First: every server-backed service reads this address.
@@ -100,6 +99,7 @@ void main() async {
       ScamShieldApp(startLoggedIn: startLoggedIn, hasConsented: hasConsented),
     );
   } catch (e, stackTrace) {
+    unawaited(ErrorReporterService.record(e, stackTrace));
     // Show an error screen if initialization fails
     runApp(
       MaterialApp(
@@ -309,11 +309,7 @@ class _MainNavigationState extends State<MainNavigation>
         duration: const Duration(seconds: 8),
         content: Row(
           children: [
-            const Icon(
-              Icons.mark_email_unread,
-              color: Colors.white,
-              size: 20,
-            ),
+            const Icon(Icons.mark_email_unread, color: Colors.white, size: 20),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -329,9 +325,9 @@ class _MainNavigationState extends State<MainNavigation>
         ),
         action: SnackBarAction(
           label: 'Review',
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const BreachScreen()),
-          ),
+          onPressed: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const BreachScreen())),
         ),
       ),
     );
@@ -393,11 +389,7 @@ class _MainNavigationState extends State<MainNavigation>
                 ),
                 content: Row(
                   children: [
-                    const Icon(
-                      Icons.security,
-                      color: Colors.white,
-                      size: 20,
-                    ),
+                    const Icon(Icons.security, color: Colors.white, size: 20),
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Text(

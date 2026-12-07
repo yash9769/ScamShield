@@ -218,6 +218,37 @@ def init_scam_reports_db():
         cur.execute(
             "CREATE INDEX IF NOT EXISTS idx_feedback_created ON verdict_feedback(created_at)"
         )
+        # "Report a wrong answer": the message text itself, sent only when the
+        # user reviews it and taps Send. Identifiers are masked on arrival.
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS wrong_answer_reports (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                report_hash TEXT NOT NULL UNIQUE,
+                text TEXT NOT NULL,
+                shown TEXT NOT NULL,
+                risk_score INTEGER NOT NULL,
+                expected TEXT NOT NULL,
+                note TEXT,
+                source TEXT,
+                status TEXT NOT NULL DEFAULT 'new',
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        # App crashes and errors, grouped by fingerprint.
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS client_errors (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                fingerprint TEXT NOT NULL UNIQUE,
+                error_type TEXT NOT NULL,
+                message TEXT,
+                stack TEXT,
+                app_version TEXT,
+                platform TEXT,
+                occurrences INTEGER NOT NULL DEFAULT 1,
+                first_seen DATETIME DEFAULT CURRENT_TIMESTAMP,
+                last_seen DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
         conn.commit()
         conn.close()
     except Exception as e:
@@ -255,6 +286,7 @@ MAX_BATCH_FILES = 20
 # unsure" rule that keep the server inside the free tiers.
 import ai_providers  # noqa: E402
 import lookalike  # noqa: E402
+import client_reports  # noqa: E402
 
 GROQ_AVAILABLE   = _use_groq   # Groq also does voice-note transcription
 GEMINI_AVAILABLE = False
@@ -1926,6 +1958,137 @@ async def verdict_accuracy(request: Request, days: int = 30):
         accuracy_percent=round(totals["correct"] * 100.0 / total, 1) if total else 0.0,
         by_classification=by_classification,
     )
+
+
+class WrongAnswerRequest(BaseModel):
+    """The user says a verdict was wrong and, after reviewing it, sends the
+    text so it can become a test case."""
+    text: str = Field(..., min_length=3, max_length=4000)
+    shown: ScamClassification
+    risk_score: int = Field(..., ge=0, le=100)
+    expected: ScamClassification
+    note: Optional[str] = Field(default=None, max_length=280)
+    source: Optional[str] = Field(default=None, max_length=20)
+
+class ClientErrorRequest(BaseModel):
+    error_type: str = Field(..., min_length=1, max_length=120)
+    message: str = Field(default="", max_length=1000)
+    stack: str = Field(default="", max_length=6000)
+    app_version: str = Field(default="", max_length=40)
+    platform: str = Field(default="", max_length=40)
+
+ERROR_ALERT_WEBHOOK = os.getenv("ERROR_ALERT_WEBHOOK", "").strip()
+
+@app.post("/feedback/wrong-answer")
+@limiter.limit("10/minute")
+async def report_wrong_answer(request: Request, body: WrongAnswerRequest):
+    """Stores a message the app got wrong, with identifiers masked, so it can
+    be reviewed and added to the test suite (see export_reports.py)."""
+    text = client_reports.redact(body.text.strip())
+    note = client_reports.redact(body.note)[:280] if body.note else None
+    try:
+        conn = sqlite3.connect(str(DB_PATH))
+        cur = conn.cursor()
+        cur.execute(
+            """INSERT INTO wrong_answer_reports
+                   (report_hash, text, shown, risk_score, expected, note, source)
+               VALUES (?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(report_hash) DO UPDATE SET
+                   expected = excluded.expected, note = excluded.note,
+                   shown = excluded.shown, risk_score = excluded.risk_score""",
+            (client_reports.report_hash(text), text, body.shown.value,
+             body.risk_score, body.expected.value, note, body.source),
+        )
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        logger.warning(f"Wrong-answer report write error: {e}")
+        raise HTTPException(500, "Failed to record the report.")
+    logger.info(f"Wrong-answer report: shown={body.shown.value} expected={body.expected.value}")
+    return {"recorded": True}
+
+async def _send_error_alert(summary: str) -> None:
+    if not ERROR_ALERT_WEBHOOK:
+        return
+    try:
+        async with httpx.AsyncClient(timeout=8) as client:
+            # "content" for Discord, "text" for Slack: both ignore the other.
+            await client.post(ERROR_ALERT_WEBHOOK, json={"content": summary, "text": summary})
+    except Exception as e:
+        logger.warning(f"Error alert webhook failed: {e}")
+
+@app.post("/client-errors")
+@limiter.limit("20/minute")
+async def report_client_error(request: Request, body: ClientErrorRequest):
+    """An unexpected error inside the app. Message text is never sent by the
+    app; whatever is here is also masked again on arrival."""
+    etype = client_reports.scrub_error_text(body.error_type, 120)
+    message = client_reports.scrub_error_text(body.message, 500)
+    stack = client_reports.scrub_error_text(body.stack, 4000)
+    fp = client_reports.error_fingerprint(etype, stack or message)
+    is_new = False
+    try:
+        conn = sqlite3.connect(str(DB_PATH))
+        cur = conn.cursor()
+        cur.execute("SELECT 1 FROM client_errors WHERE fingerprint = ?", (fp,))
+        is_new = cur.fetchone() is None
+        cur.execute(
+            """INSERT INTO client_errors
+                   (fingerprint, error_type, message, stack, app_version, platform)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(fingerprint) DO UPDATE SET
+                   occurrences = occurrences + 1,
+                   last_seen = CURRENT_TIMESTAMP,
+                   app_version = excluded.app_version""",
+            (fp, etype, message, stack, body.app_version, body.platform),
+        )
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        logger.warning(f"Client error write failed: {e}")
+        raise HTTPException(500, "Failed to record the error.")
+    if is_new:
+        # Shows in the host's logs, and in chat when ERROR_ALERT_WEBHOOK is set.
+        logger.error(f"NEW APP ERROR {fp} v{body.app_version} {body.platform}: {etype}: {message[:200]}")
+        await _send_error_alert(
+            f"ScamShield app error (new): {etype}\n{message[:300]}\n"
+            f"version {body.app_version or '?'} on {body.platform or '?'} · id {fp}"
+        )
+    return {"recorded": True, "new": is_new}
+
+@app.get("/api/wrong-answers")
+async def list_wrong_answers(request: Request, status: str = "new", limit: int = 100):
+    await verify_admin_auth(request)
+    limit = max(1, min(limit, 500))
+    conn = sqlite3.connect(str(DB_PATH))
+    cur = conn.cursor()
+    cur.execute(
+        """SELECT id, text, shown, risk_score, expected, note, source, status, created_at
+           FROM wrong_answer_reports WHERE status = ? ORDER BY id DESC LIMIT ?""",
+        (status, limit),
+    )
+    keys = ["id", "text", "shown", "risk_score", "expected", "note", "source", "status", "created_at"]
+    rows = [dict(zip(keys, r)) for r in cur.fetchall()]
+    conn.close()
+    return rows
+
+@app.get("/api/client-errors")
+async def list_client_errors(request: Request, limit: int = 50):
+    await verify_admin_auth(request)
+    limit = max(1, min(limit, 200))
+    conn = sqlite3.connect(str(DB_PATH))
+    cur = conn.cursor()
+    cur.execute(
+        """SELECT fingerprint, error_type, message, stack, app_version, platform,
+                  occurrences, first_seen, last_seen
+           FROM client_errors ORDER BY last_seen DESC LIMIT ?""",
+        (limit,),
+    )
+    keys = ["fingerprint", "error_type", "message", "stack", "app_version", "platform",
+            "occurrences", "first_seen", "last_seen"]
+    rows = [dict(zip(keys, r)) for r in cur.fetchall()]
+    conn.close()
+    return rows
 
 @app.get("/trends")
 @limiter.limit("60/minute")

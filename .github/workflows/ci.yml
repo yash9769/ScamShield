@@ -30,7 +30,7 @@ jobs:
 
       - name: Run tests
         working-directory: server
-        run: python -m pytest test_server.py test_dpdp_privacy.py test_domain_intel.py test_media_and_routes.py test_accounts.py test_heuristic.py test_ai_providers.py test_apk_scan.py test_lookalike.py -q
+        run: python -m pytest test_server.py test_dpdp_privacy.py test_domain_intel.py test_media_and_routes.py test_accounts.py test_heuristic.py test_ai_providers.py test_apk_scan.py test_lookalike.py test_client_reports.py test_reported_cases.py -q
 
       # These suites talk to a real running server over HTTP (dashboard
       # authorization, audit-log redaction, every public endpoint). The key is
