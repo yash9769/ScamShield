@@ -19,7 +19,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/scan_examples.dart';
 import '../theme.dart';
+import 'apk_scan_screen.dart';
+import 'how_we_check_screen.dart';
+import 'safe_vault_screen.dart';
+import 'scan_screen.dart';
 import '../widgets/ui_kit.dart';
 import '../services/api_service.dart';
 import '../services/scam_detector.dart';
@@ -67,6 +72,22 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
     });
   }
 
+  void _fillExample() {
+    final examples = ScanExamples.of(ExampleKind.text);
+    // Alternate scam and genuine, so each press shows something different.
+    final next = examples[_exampleIndex % examples.length];
+    _exampleIndex++;
+    setState(() {
+      _controller.text = next.body;
+      _result = null;
+    });
+  }
+
+  int _exampleIndex = 0;
+
+  void _open(Widget screen) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+
   Future<void> _check() async {
     final text = _controller.text.trim();
     if (text.isEmpty) {
@@ -96,21 +117,26 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
       result = ScamDetector.analyze(text);
     }
 
-    try {
-      await _repo.saveScan(
-        ScanRecord.fromAnalysisResult(
-          inputText: text,
-          result: result,
-          source: 'Simple Mode',
-        ),
-      );
-    } catch (_) {}
+    // An example is for trying the app out: not kept in History, no alert.
+    final isExample = ScanExamples.all.any((e) => e.body == text);
+    if (!isExample) {
+      try {
+        await _repo.saveScan(
+          ScanRecord.fromAnalysisResult(
+            inputText: text,
+            result: result,
+            source: 'Simple Mode',
+          ),
+        );
+      } catch (_) {}
+    }
 
     // Same family relay as the standard app: in this mode especially, the
     // person best placed to help may be a relative rather than the user.
-    if (result.classification == ScamClassification.scam ||
-        (result.classification == ScamClassification.suspicious &&
-            result.riskScore >= 60)) {
+    if (!isExample &&
+        (result.classification == ScamClassification.scam ||
+            (result.classification == ScamClassification.suspicious &&
+                result.riskScore >= 60))) {
       CloudAccountService.raiseAlert(
         classification: result.classification.name,
         riskScore: result.riskScore,
@@ -149,7 +175,8 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
               Text('Is this a scam?', style: AppText.display),
               const SizedBox(height: 8),
               const Text(
-                'Paste the message you received and press Check.',
+                'Paste the message you received and press Check. Got a link, a '
+                'QR code, a voice note or an app instead? Choose below.',
                 style: TextStyle(
                   fontSize: _bodySize,
                   color: AppColors.textSecondary,
@@ -172,11 +199,37 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
                 filled: true,
                 onPressed: _checking ? null : _check,
               ),
+              TextButton(
+                onPressed: _checking ? null : _fillExample,
+                child: const Text(
+                  'Show me an example',
+                  style: TextStyle(fontSize: 16),
+                ),
+              ),
               if (_result != null) ...[
                 const SizedBox(height: 28),
                 _buildVerdict(_result!),
               ],
-              const SizedBox(height: 36),
+              const SizedBox(height: 28),
+              Text('Got something else?', style: AppText.heading),
+              const SizedBox(height: 12),
+              _buildChoices(),
+              const SizedBox(height: 28),
+              TextButton(
+                onPressed: () => _open(const HowWeCheckScreen()),
+                child: const Text(
+                  'How does ScamShield check this?',
+                  style: TextStyle(fontSize: 16),
+                ),
+              ),
+              TextButton(
+                onPressed: () => _open(const SafeVaultScreen()),
+                child: const Text(
+                  'Open my Safe Vault',
+                  style: TextStyle(fontSize: 16),
+                ),
+              ),
+              const SizedBox(height: 16),
               TextButton(
                 onPressed: () => SimpleModeService.setEnabled(false),
                 child: const Text(
@@ -192,6 +245,81 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Four big, plain buttons for the other things people are sent. Each opens
+  /// the same checker as the full app, on the right tab.
+  Widget _buildChoices() {
+    final choices = <(IconData, String, VoidCallback)>[
+      (
+        Icons.link_rounded,
+        'A link',
+        () => _open(const ScanScreen(initialTab: 1)),
+      ),
+      (
+        Icons.qr_code_scanner_rounded,
+        'A QR code',
+        () => _open(const ScanScreen(initialTab: 1, scanQrOnOpen: true)),
+      ),
+      (
+        Icons.mic_none_rounded,
+        'A voice note',
+        () => _open(const ScanScreen(initialTab: 2)),
+      ),
+      (
+        Icons.android_rounded,
+        'An app file',
+        () => _open(const ApkScanScreen(pickOnOpen: true)),
+      ),
+    ];
+    return Column(
+      children: [
+        for (var i = 0; i < choices.length; i += 2)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var j = i; j < i + 2; j++) ...[
+                    if (j > i) const SizedBox(width: 12),
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        label: 'Check ${choices[j].$2.toLowerCase()}',
+                        child: AppCard(
+                          onTap: choices[j].$3,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 18,
+                          ),
+                          child: Column(
+                            children: [
+                              Icon(
+                                choices[j].$1,
+                                size: 34,
+                                color: AppColors.primary,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                choices[j].$2,
+                                textAlign: TextAlign.center,
+                                style: AppText.subheading.copyWith(
+                                  fontSize: _bodySize,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -235,7 +363,11 @@ class _SimpleHomeScreenState extends State<SimpleHomeScreen> {
     final child = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(icon, size: 24, color: filled ? AppColors.onPrimary : AppColors.primary),
+        Icon(
+          icon,
+          size: 24,
+          color: filled ? AppColors.onPrimary : AppColors.primary,
+        ),
         const SizedBox(width: 12),
         Flexible(
           child: Text(

@@ -1,4 +1,5 @@
 // lib/services/scam_detector.dart
+import 'lookalike_domains.dart';
 import 'apk_analyzer_service.dart';
 import 'osint_service.dart';
 
@@ -164,10 +165,31 @@ class ScamDetector {
     caseSensitive: false,
   );
 
+  /// The "digital arrest" scam: a caller posing as the CBI, police or customs
+  /// says a parcel or account is tied to a crime and keeps the person on a
+  /// video call until they move money to a "safe account".
+  static final _digitalArrestRegex = RegExp(
+    r'\bdigital\s+arrest\b|\bunder\s+(digital\s+)?arrest\b',
+    caseSensitive: false,
+  );
+
+  static final _authorityRegex = RegExp(
+    r'\b(cbi|cyber\s*crime(\s+branch)?|police|customs|narcotics|enforcement\s+directorate|trai|income\s+tax|supreme\s+court|rbi)\b',
+    caseSensitive: false,
+  );
+
+  /// What the "officer" then demands.
+  static final _officialDemandRegex = RegExp(
+    r'\bsafe\s+account\b'
+    r'|\b(transfer|send|deposit)\b[^.]{0,40}\b(money|amount|funds|savings)\b'
+    r'|\bstay\s+on\s+(the\s+)?(video\s+)?call\b',
+    caseSensitive: false,
+  );
+
   /// Threats to cut a service off: the electricity / SIM / gas bill scam.
   static final _disconnectionRegex = RegExp(
     r'\b(electricity|power|light|gas|water|connection|sim|mobile number|number|service)\b[^.]{0,50}'
-    r'\b(disconnect\w*|cut\s+off|deactivat\w*|be\s+blocked|suspend\w*)\b'
+    r'\b(disconnect\w*|cut\s+off|be\s+cut|deactivat\w*|be\s+blocked|suspend\w*)\b'
     r'|\b(disconnect\w*|deactivat\w*)\b[^.]{0,40}\b(tonight|today|within)\b',
     caseSensitive: false,
   );
@@ -292,6 +314,53 @@ class ScamDetector {
               'Found ${urlMatches.length} link(s) in the message. Verify any link before clicking, especially if you were not expecting it.',
           scoreContribution: urlPts,
           iconCategory: IconCategory.link,
+        ),
+      );
+    }
+
+    // Web addresses that copy a trusted name (micrisoft.com, paypa1-secure.com).
+    // Found with or without http://, which SMS phishing usually leaves off.
+    for (final hit in LookalikeDomains.find(text).take(2)) {
+      final (label, why, pts) = hit.describe();
+      score += pts;
+      reasons.add(
+        DetectionReason(
+          label: label,
+          description: why,
+          scoreContribution: pts,
+          iconCategory: IconCategory.link,
+        ),
+      );
+    }
+
+    // Posing as the police, CBI or customs, then demanding money or a video
+    // call. The "digital arrest" scam.
+    if (_digitalArrestRegex.hasMatch(text)) {
+      const pts = 50;
+      score += pts;
+      reasons.add(
+        const DetectionReason(
+          label: '"Digital arrest" threat',
+          description:
+              'No police, CBI or court arrests anyone over a call or video '
+              'call. This is a well-known scam. Hang up and do not send money.',
+          scoreContribution: pts,
+          iconCategory: IconCategory.urgency,
+        ),
+      );
+    } else if (_authorityRegex.hasMatch(text) &&
+        _officialDemandRegex.hasMatch(text)) {
+      const pts = 40;
+      score += pts;
+      reasons.add(
+        const DetectionReason(
+          label: 'An "official" demanding money',
+          description:
+              'It names an authority (police, CBI, customs, a court) and asks '
+              'you to move money or stay on a call. Real officials do not do '
+              'this.',
+          scoreContribution: pts,
+          iconCategory: IconCategory.manipulation,
         ),
       );
     }

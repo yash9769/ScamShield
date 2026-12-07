@@ -24,10 +24,20 @@ import 'apk_scan_screen.dart';
 import 'breach_screen.dart';
 import 'cybercrime_screen.dart';
 import 'sim_lock_screen.dart';
+import 'how_we_check_screen.dart';
+import '../data/scan_examples.dart';
 import '../widgets/scan_now_bottom_sheet.dart';
 
 class ScanScreen extends StatefulWidget {
-  const ScanScreen({super.key});
+  /// Which way of checking opens first: 0 message, 1 link, 2 voice, 3 image,
+  /// 4 app. Simple Mode opens the screen on the kind of thing the person
+  /// picked.
+  final int initialTab;
+
+  /// Opens the QR camera as soon as the screen shows.
+  final bool scanQrOnOpen;
+
+  const ScanScreen({super.key, this.initialTab = 0, this.scanQrOnOpen = false});
 
   @override
   State<ScanScreen> createState() => _ScanScreenState();
@@ -42,7 +52,7 @@ class _ScanScreenState extends State<ScanScreen>
   bool _isAnalyzing = false;
   final ScanRepository _repo = ScanRepository();
 
-  int _activeTab = 0; // 0 = Message/Text, 1 = Link/URL
+  late int _activeTab = widget.initialTab.clamp(0, 4);
 
   // Community reporting — only meaningful for a URL, so this is populated
   // from the Link/URL tab and cleared whenever the input changes.
@@ -66,7 +76,10 @@ class _ScanScreenState extends State<ScanScreen>
     // Handle content shared before this screen instance existed (e.g. a
     // cold-start share landed while MainNavigation was still building).
     // Deferred to after the first frame so it's safe to call setState.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _onSharedContent());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _onSharedContent();
+      if (widget.scanQrOnOpen && mounted) _scanQrCode();
+    });
   }
 
   @override
@@ -258,7 +271,7 @@ class _ScanScreenState extends State<ScanScreen>
     }
   }
 
-  Future<void> _analyze({String? source}) async {
+  Future<void> _analyze({String? source, bool example = false}) async {
     final text = _controller.text.trim();
     if (text.isEmpty) {
       _showSnackBar(LocalizationService.tr('scan_empty_input'), isError: true);
@@ -285,17 +298,21 @@ class _ScanScreenState extends State<ScanScreen>
 
     result = await _withThreatIntel(text, result);
 
-    try {
-      final resolvedSource = source ?? (_activeTab == 1 ? 'Link' : 'Manual');
-      final record = ScanRecord.fromAnalysisResult(
-        inputText: text,
-        result: result,
-        source: resolvedSource,
-      );
-      await _repo.saveScan(record);
-    } catch (_) {}
+    // An example is for trying the app out. It is not kept in History and
+    // never alerts family, however scary it looks.
+    if (!example) {
+      try {
+        final resolvedSource = source ?? (_activeTab == 1 ? 'Link' : 'Manual');
+        final record = ScanRecord.fromAnalysisResult(
+          inputText: text,
+          result: result,
+          source: resolvedSource,
+        );
+        await _repo.saveScan(record);
+      } catch (_) {}
 
-    _maybeAlertFamily(result);
+      _maybeAlertFamily(result);
+    }
 
     if (mounted) {
       setState(() {
@@ -448,7 +465,12 @@ class _ScanScreenState extends State<ScanScreen>
       context,
     ).push<String>(MaterialPageRoute(builder: (_) => const QrScanScreen()));
     if (!mounted || decoded == null || decoded.isEmpty) return;
+    await _handleQrPayload(decoded);
+  }
 
+  /// What happens to a QR code's contents, whether a camera read them or the
+  /// person tapped an example.
+  Future<void> _handleQrPayload(String decoded) async {
     // A UPI payment QR gets the dedicated pre-payment check rather than being
     // dropped into the text box: the payee handle is the thing that needs
     // verifying, and it needs verifying *before* the payment app opens.
@@ -1235,6 +1257,12 @@ class _ScanScreenState extends State<ScanScreen>
         'Call 1930, evidence PDF',
         () => open(const CybercrimeScreen()),
       ),
+      (
+        Icons.fact_check_outlined,
+        'How ScamShield checks',
+        'What is looked at, and test it yourself',
+        () => open(const HowWeCheckScreen()),
+      ),
     ];
 
     return AppSection(
@@ -1253,47 +1281,80 @@ class _ScanScreenState extends State<ScanScreen>
     );
   }
 
+  /// Tappable examples for the open tab. Each one runs the real check, so a
+  /// person can see what a scam looks like and what a genuine message does.
   Widget _buildSamplePrompts() {
-    // Real shapes of the scams people in India receive, not generic ones.
-    final samples = [
-      'Dear customer, your SBI YONO account will be blocked today. Update '
-          'your PAN at http://sbi-kyc-update.xyz',
-      'Your electricity connection will be cut tonight at 9:30 pm. Call our '
-          'officer on 9876543210 immediately.',
-      'India Post: your parcel is held at the depot. Pay Rs 25 redelivery '
-          'fee at http://indiapost-help.top',
-    ];
+    final kinds = switch (_activeTab) {
+      0 => [ExampleKind.text],
+      1 => [ExampleKind.link, ExampleKind.qr],
+      2 => [ExampleKind.voice],
+      _ => <ExampleKind>[],
+    };
+    if (kinds.isEmpty) return const SizedBox.shrink();
+    final examples = [for (final k in kinds) ...ScanExamples.of(k)];
+    final label = switch (_activeTab) {
+      0 => 'Not sure what to paste? Try an example',
+      1 => 'Try an example link or QR code',
+      _ => 'Try an example of what a caller says',
+    };
 
     return AppSection(
-      label: 'Not sure what to paste? Try one of these',
+      label: label,
       child: AppListGroup(
         children: [
-          for (final sample in samples)
+          for (final e in examples)
             Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: () {
-                  _controller.text = sample;
-                  _analyze();
-                },
+                onTap: () => _tryExample(e),
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Padding(
-                        padding: EdgeInsets.only(top: 2),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
                         child: Icon(
-                          Icons.sms_outlined,
+                          switch (e.kind) {
+                            ExampleKind.text => Icons.sms_outlined,
+                            ExampleKind.link => Icons.link_rounded,
+                            ExampleKind.voice => Icons.mic_none_rounded,
+                            ExampleKind.qr => Icons.qr_code_2_rounded,
+                          },
                           color: AppColors.textSecondary,
                           size: 20,
                         ),
                       ),
                       const SizedBox(width: AppSpacing.md),
                       Expanded(
-                        child: Text(
-                          sample,
-                          style: AppText.body.copyWith(fontSize: 15),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(e.title, style: AppText.subheading),
+                            const SizedBox(height: 2),
+                            Text(
+                              e.body,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.secondary,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              e.expect == 'scam'
+                                  ? 'Example of a scam'
+                                  : e.expect == 'safe'
+                                  ? 'Example of a genuine one'
+                                  : 'Example of a payment QR',
+                              style: AppText.caption.copyWith(
+                                color: e.expect == 'scam'
+                                    ? AppColors.danger
+                                    : e.expect == 'safe'
+                                    ? AppColors.success
+                                    : AppColors.textSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -1304,5 +1365,14 @@ class _ScanScreenState extends State<ScanScreen>
         ],
       ),
     );
+  }
+
+  void _tryExample(ScanExample e) {
+    if (e.kind == ExampleKind.qr) {
+      _handleQrPayload(e.body);
+      return;
+    }
+    _controller.text = e.body;
+    _analyze(source: 'Example', example: true);
   }
 }

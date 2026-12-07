@@ -18,6 +18,7 @@ import 'package:scamshield/screens/consent_screen.dart';
 import 'package:scamshield/screens/cybercrime_screen.dart';
 import 'package:scamshield/screens/family_screen.dart';
 import 'package:scamshield/screens/history_screen.dart';
+import 'package:scamshield/screens/how_we_check_screen.dart';
 import 'package:scamshield/screens/home_screen.dart';
 import 'package:scamshield/screens/language_screen.dart';
 import 'package:scamshield/screens/leaderboard_screen.dart';
@@ -52,6 +53,7 @@ final _screens = <_Case>[
   _Case('CybercrimeScreen', () => const CybercrimeScreen()),
   _Case('FamilyScreen', () => const FamilyScreen()),
   _Case('HistoryScreen', () => const HistoryScreen()),
+  _Case('HowWeCheckScreen', () => const HowWeCheckScreen()),
   _Case('HomeScreen', () => const HomeScreen()),
   _Case('LanguageScreen', () => const LanguageScreen()),
   _Case('LeaderboardScreen', () => const LeaderboardScreen()),

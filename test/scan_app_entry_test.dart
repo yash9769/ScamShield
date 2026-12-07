@@ -66,7 +66,7 @@ Future<List<String>> _pump(
         t.contains('HTTP request failed')) {
       return;
     }
-    problems.add(t.split('\n').first);
+    problems.add(d.toString().split('\n').take(22).join('\n'));
   };
   addTearDown(() => FlutterError.onError = original);
   await tester.pumpWidget(
@@ -146,11 +146,52 @@ void main() {
     await _leave(tester);
   });
 
-  testWidgets('Home names apps where people look', (tester) async {
-    final problems = await _pump(tester, const HomeScreen());
-    expect(find.text('QR code, app or file'), findsOneWidget);
-    expect(find.text('Check an app before installing'), findsOneWidget);
-    expect(problems, isEmpty, reason: problems.join('\n'));
-    await _leave(tester);
-  });
+  for (final (name, size, scale) in [
+    ('393px', const Size(393, 852), 1.0),
+    ('320px', const Size(320, 568), 1.0),
+    ('360px large font', const Size(360, 740), 1.4),
+  ]) {
+    testWidgets('Home shows the app check @ $name', (tester) async {
+      final picker = _CancelledPicker();
+      FilePicker.platform = picker;
+      final handler = FlutterError.onError!;
+      final problems = await _pump(
+        tester,
+        const HomeScreen(),
+        size: size,
+        scale: scale,
+      );
+      Object? failure;
+      StackTrace? trace;
+      try {
+        // On a normal phone it is on the first screen. On a tiny one, or with
+        // very large text, it is one scroll away.
+        if (size.width >= 393) {
+          expect(
+            tester.getTopLeft(find.text('Check an app')).dy,
+            lessThan(size.height),
+            reason: 'visible without scrolling',
+          );
+        } else {
+          await tester.scrollUntilVisible(
+            find.text('Check an app'),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+        }
+        expect(find.text('QR code or file'), findsOneWidget);
+        await tester.tap(find.text('Check an app'));
+        await _settle(tester);
+        expect(picker.opened, 1, reason: 'one tap goes straight to the picker');
+        expect(problems, isEmpty, reason: problems.join('\n'));
+      } catch (e, st) {
+        failure = e;
+        trace = st;
+      }
+      await _leave(tester);
+      FlutterError.onError = handler;
+      tester.takeException();
+      if (failure != null) Error.throwWithStackTrace(failure, trace!);
+    });
+  }
 }

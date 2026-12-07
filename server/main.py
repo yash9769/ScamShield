@@ -254,6 +254,7 @@ MAX_BATCH_FILES = 20
 # See ai_providers.py for the chain, the verdict cache and the "only when
 # unsure" rule that keep the server inside the free tiers.
 import ai_providers  # noqa: E402
+import lookalike  # noqa: E402
 
 GROQ_AVAILABLE   = _use_groq   # Groq also does voice-note transcription
 GEMINI_AVAILABLE = False
@@ -681,8 +682,19 @@ OTP_REQUEST_RE = re.compile(
 # Threats to cut a service off: the electricity / SIM / gas bill scam.
 DISCONNECTION_RE = re.compile(
     r'\b(electricity|power|light|gas|water|connection|sim|mobile number|number|service)\b[^.]{0,50}'
-    r'\b(disconnect\w*|cut\s+off|deactivat\w*|be\s+blocked|suspend\w*)\b'
+    r'\b(disconnect\w*|cut\s+off|be\s+cut|deactivat\w*|be\s+blocked|suspend\w*)\b'
     r'|\b(disconnect\w*|deactivat\w*)\b[^.]{0,40}\b(tonight|today|within)\b',
+    re.IGNORECASE)
+# The "digital arrest" scam: a caller posing as the CBI, police or customs
+# keeps the person on a video call until they move money to a "safe account".
+DIGITAL_ARREST_RE = re.compile(r'\bdigital\s+arrest\b|\bunder\s+(digital\s+)?arrest\b', re.IGNORECASE)
+AUTHORITY_RE = re.compile(
+    r'\b(cbi|cyber\s*crime(\s+branch)?|police|customs|narcotics|enforcement\s+directorate|trai|income\s+tax|supreme\s+court|rbi)\b',
+    re.IGNORECASE)
+OFFICIAL_DEMAND_RE = re.compile(
+    r'\bsafe\s+account\b'
+    r'|\b(transfer|send|deposit)\b[^.]{0,40}\b(money|amount|funds|savings)\b'
+    r'|\bstay\s+on\s+(the\s+)?(video\s+)?call\b',
     re.IGNORECASE)
 # Money demanded up front to release a prize, loan, parcel or job.
 ADVANCE_FEE_RE = re.compile(
@@ -769,6 +781,13 @@ def heuristic_analyze(text: str) -> AnalysisResult:
             description=f"Found {len(url_m)} link(s). Verify before clicking, especially if unexpected.",
             scoreContribution=pts, iconCategory=IconCategory.link))
 
+    # Web addresses that copy a trusted name (micrisoft.com, paypa1-secure.com).
+    for hit in lookalike.find_lookalikes(text)[:2]:
+        label, why, pts = lookalike.describe(hit)
+        score += pts
+        reasons.append(DetectionReason(label=label, description=why,
+            scoreContribution=pts, iconCategory=IconCategory.link))
+
     if _asks_for_otp(text):
         pts = 30; score += pts
         reasons.append(DetectionReason(label="OTP / Code Sharing Request",
@@ -790,6 +809,19 @@ def heuristic_analyze(text: str) -> AnalysisResult:
             description="Threatens to cut off your electricity, SIM or another service unless you act now. "
                         "Utilities don't disconnect over SMS; check with the provider's official number.",
             scoreContribution=pts, iconCategory=IconCategory.urgency))
+
+    if DIGITAL_ARREST_RE.search(text):
+        pts = 50; score += pts
+        reasons.append(DetectionReason(label='"Digital arrest" threat',
+            description="No police, CBI or court arrests anyone over a call or video call. "
+                        "This is a well-known scam. Hang up and do not send money.",
+            scoreContribution=pts, iconCategory=IconCategory.urgency))
+    elif AUTHORITY_RE.search(text) and OFFICIAL_DEMAND_RE.search(text):
+        pts = 40; score += pts
+        reasons.append(DetectionReason(label='An "official" demanding money',
+            description="It names an authority (police, CBI, customs, a court) and asks you to move money "
+                        "or stay on a call. Real officials do not do this.",
+            scoreContribution=pts, iconCategory=IconCategory.manipulation))
 
     if ADVANCE_FEE_RE.search(text):
         pts = 30; score += pts

@@ -24,6 +24,7 @@ import '../widgets/ui_kit.dart';
 import '../services/user_profile_service.dart';
 import 'sim_lock_screen.dart';
 import 'apk_scan_screen.dart';
+import 'how_we_check_screen.dart';
 import 'breach_screen.dart';
 import 'safe_vault_screen.dart';
 import 'history_screen.dart';
@@ -195,10 +196,38 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        OutlinedButton.icon(
-          onPressed: () => ScanNowBottomSheet.show(context),
-          icon: const Icon(Icons.qr_code_scanner_rounded, size: 22),
-          label: const Text('QR code, app or file'),
+        // The other things worth checking, as big tiles so they are seen
+        // without opening anything. An app file is the commonest way people
+        // are scammed on Android, so it is not tucked into a list or a menu.
+        const SizedBox(height: AppSpacing.md),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _ActionTile(
+                  icon: Icons.android_rounded,
+                  title: 'Check an app',
+                  subtitle: 'Before you install an .apk file',
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const ApkScanScreen(pickOnOpen: true),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: _ActionTile(
+                  icon: Icons.qr_code_scanner_rounded,
+                  title: 'QR code or file',
+                  subtitle: 'Scan a QR, or pick a photo or file',
+                  onTap: () => ScanNowBottomSheet.show(context),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -285,23 +314,27 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Row(
           children: [
-            _stat(
-              '$total',
-              total == 1 ? 'message checked' : 'messages checked',
+            Expanded(
+              child: _stat(
+                '$total',
+                total == 1 ? 'message checked' : 'messages checked',
+              ),
             ),
             Container(
               width: 1,
               height: 40,
-              margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+              margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               color: AppColors.surfaceLight,
             ),
-            _stat(
-              '$caught',
-              caught == 1 ? 'threat found' : 'threats found',
-              // The only place a verdict colour appears outside an actual
-              // verdict — and only when the number is non-zero, so it never
-              // colours a reassuring "0".
-              color: caught > 0 ? AppColors.warning : null,
+            Expanded(
+              child: _stat(
+                '$caught',
+                caught == 1 ? 'threat found' : 'threats found',
+                // The only place a verdict colour appears outside an actual
+                // verdict — and only when the number is non-zero, so it never
+                // colours a reassuring "0".
+                color: caught > 0 ? AppColors.warning : null,
+              ),
             ),
             const SizedBox(width: AppSpacing.md),
             const Icon(
@@ -349,14 +382,12 @@ class _HomeScreenState extends State<HomeScreen> {
     return AppListGroup(
       children: [
         AppListRow(
-          icon: Icons.android_rounded,
-          title: 'Check an app before installing',
-          subtitle: 'An .apk file someone sent you',
+          icon: Icons.fact_check_outlined,
+          title: 'How ScamShield checks',
+          subtitle: 'What is looked at, how it was tested, try it yourself',
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => const ApkScanScreen(pickOnOpen: true),
-            ),
+            MaterialPageRoute(builder: (_) => const HowWeCheckScreen()),
           ),
         ),
         AppListRow(
@@ -496,6 +527,51 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A big tappable tile: an icon, what it does, and one line of help.
+class _ActionTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _ActionTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '$title. $subtitle',
+      child: AppCard(
+        onTap: onTap,
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.primaryWash,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              child: Icon(icon, size: 26, color: AppColors.primary),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(title, style: AppText.subheading),
+            const SizedBox(height: 2),
+            Text(subtitle, style: AppText.secondary),
+          ],
         ),
       ),
     );
