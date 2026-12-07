@@ -246,14 +246,14 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
 
   <section><h2>Limitations</h2><div class="body"><ul>
     <li>Small, self-written test sets; no real-victim data and no user study yet.</li>
-    <li>Android only. SMS auto-check, read-aloud, fingerprint unlock and the vault screenshot block are built but <b>not yet tested on a physical phone</b>.</li>
+    <li>Android only. The app was <b>tested on a physical Android phone</b>, but on one device and without a formal user study.</li>
     <li>SMS auto-check works only while the app is running; WhatsApp screening is not built.</li>
     <li>The free server sleeps when idle; community reports are not stored permanently.</li>
   </ul></div></section>
 
   <section><h2>Conclusion</h2><div class="body">
    <p>An on-phone rule engine can give instant, explained verdicts with no false alarms on our held-out messages, but recall is 76–83% in English and 33% in Hindi / Marathi.</p>
-   <p><b>Next:</b> Indian-language rules with a labelled test set, device and user testing, one shared rule set for phone and server, WhatsApp / notification screening.</p>
+   <p><b>Next:</b> Indian-language rules with a labelled test set, testing on more devices, a user study, one shared rule set for phone and server, WhatsApp / notification screening.</p>
   </div></section>
 </div>
 </main>
