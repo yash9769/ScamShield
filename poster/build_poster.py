@@ -163,7 +163,7 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
     <div class="sub">A rule engine on the phone; server and AI help only when the rules are unsure</div>
   </div>
   <div class="meta"><b>Aavishkar 2026–27</b>University of Mumbai<br>Inter-Collegiate / Institute / Department<br>Research Convention
-    <div class="tags"><span class="tag">Category: Engineering</span><span class="tag">Level: UG</span><span class="tag">Slot No.: {TEAM['slot'] or '________'}</span></div></div>
+    <div class="tags"><span class="tag">Category: Engineering and Technology</span><span class="tag">Level: UG</span><span class="tag">Slot No.: {TEAM['slot'] or '________'}</span></div></div>
 </header>
 
 <main>
