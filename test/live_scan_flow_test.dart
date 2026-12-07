@@ -20,6 +20,7 @@ import 'package:scamshield/services/consent_service.dart';
 import 'package:scamshield/theme.dart';
 
 import 'support/app_fonts.dart';
+import 'support/isolated_db.dart';
 
 final String? _liveUrl = Platform.environment['SCAMSHIELD_LIVE_URL'];
 
@@ -38,6 +39,7 @@ void main() {
     HttpOverrides.global = null;
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
+    useIsolatedDatabase();
     await loadAppFonts();
     SharedPreferences.setMockInitialValues({});
     await BackendConfig.init();
@@ -54,81 +56,76 @@ void main() {
       ('scam message', _scam, true),
       ('harmless message', _harmless, false),
     ]) {
-      testWidgets(
-        '$label shows a verdict @ $name',
-        skip: _liveUrl == null,
-        (tester) async {
-          tester.view.physicalSize = size;
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(tester.view.reset);
+      testWidgets('$label shows a verdict @ $name', skip: _liveUrl == null, (
+        tester,
+      ) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
 
-          final problems = <String>[];
-          final original = FlutterError.onError!;
-          FlutterError.onError = (d) {
-            final t = d.exceptionAsString();
-            if (t.contains('MissingPluginException') ||
-                t.contains('HTTP request failed, statusCode')) {
-              return;
-            }
-            problems.add(t.split('\n').first);
-          };
+        final problems = <String>[];
+        final original = FlutterError.onError!;
+        FlutterError.onError = (d) {
+          final t = d.exceptionAsString();
+          if (t.contains('MissingPluginException') ||
+              t.contains('HTTP request failed, statusCode')) {
+            return;
+          }
+          problems.add(t.split('\n').first);
+        };
 
-          await tester.pumpWidget(
-            MaterialApp(
-              theme: appTheme,
-              builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(
-                  context,
-                ).copyWith(textScaler: TextScaler.linear(scale)),
-                child: child!,
-              ),
-              home: const ScanScreen(),
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: appTheme,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
             ),
-          );
-          for (var i = 0; i < 4; i++) {
-            await tester.pump(const Duration(milliseconds: 250));
-          }
+            home: const ScanScreen(),
+          ),
+        );
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 250));
+        }
 
-          await tester.enterText(find.byType(TextField).first, message);
-          await tester.pump();
-          await tester.tap(find.byType(ElevatedButton).first);
-          await tester.pump();
+        await tester.enterText(find.byType(TextField).first, message);
+        await tester.pump();
+        await tester.tap(find.byType(ElevatedButton).first);
+        await tester.pump();
 
-          // Real network I/O does not advance under the test's fake clock.
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(seconds: 3)),
-          );
-          for (var i = 0; i < 8; i++) {
-            await tester.pump(const Duration(milliseconds: 400));
-          }
+        // Real network I/O does not advance under the test's fake clock.
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(seconds: 3)),
+        );
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 400));
+        }
 
+        expect(
+          find.text('Analysis Unavailable'),
+          findsNothing,
+          reason: 'the server answered, so the failure card must not show',
+        );
+        // A verdict is on screen: its risk figure is shown as a number.
+        expect(find.textContaining(RegExp(r'\d')), findsWidgets);
+        if (expectScamLike) {
           expect(
-            find.text('Analysis Unavailable'),
-            findsNothing,
-            reason: 'the server answered, so the failure card must not show',
+            find.textContaining(
+              RegExp('scam|suspicious|danger|high risk', caseSensitive: false),
+            ),
+            findsWidgets,
+            reason: 'a scam message should be labelled as risky',
           );
-          // A verdict is on screen: its risk figure is shown as a number.
-          expect(find.textContaining(RegExp(r'\d')), findsWidgets);
-          if (expectScamLike) {
-            expect(
-              find.textContaining(
-                RegExp(
-                  'scam|suspicious|danger|high risk',
-                  caseSensitive: false,
-                ),
-              ),
-              findsWidgets,
-              reason: 'a scam message should be labelled as risky',
-            );
-          }
+        }
 
-          await tester.pumpWidget(const SizedBox.shrink());
-          await tester.pump(const Duration(seconds: 15));
-          FlutterError.onError = original;
-          tester.takeException();
-          expect(problems, isEmpty, reason: problems.toSet().join('\n'));
-        },
-      );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 15));
+        FlutterError.onError = original;
+        tester.takeException();
+        expect(problems, isEmpty, reason: problems.toSet().join('\n'));
+      });
     }
   }
 }

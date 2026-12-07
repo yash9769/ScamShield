@@ -14,6 +14,7 @@ import 'package:scamshield/screens/scan_screen.dart';
 import 'package:scamshield/theme.dart';
 
 import 'support/app_fonts.dart';
+import 'support/isolated_db.dart';
 
 /// Counts picker openings and behaves as if the person cancelled.
 class _CancelledPicker extends FilePicker {
@@ -94,6 +95,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+  useIsolatedDatabase();
   setUpAll(loadAppFonts);
 
   for (final (name, size, scale) in [

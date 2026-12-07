@@ -16,6 +16,7 @@ import 'package:scamshield/theme.dart';
 import 'package:scamshield/widgets/ui_kit.dart';
 
 import 'support/app_fonts.dart';
+import 'support/isolated_db.dart';
 
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
@@ -81,6 +82,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+  useIsolatedDatabase();
   setUpAll(loadAppFonts);
 
   final scamHeadline = verdictStyleFor('scam').headline;

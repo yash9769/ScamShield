@@ -40,6 +40,7 @@ import 'package:scamshield/theme.dart';
 import 'package:scamshield/widgets/motion.dart';
 
 import 'support/app_fonts.dart';
+import 'support/isolated_db.dart';
 
 final _screens = <String, Widget Function()>{
   'ApkScanScreen': () => const ApkScanScreen(),
@@ -138,6 +139,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+  useIsolatedDatabase();
 
   setUpAll(() async {
     await loadAppFonts();

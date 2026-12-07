@@ -38,6 +38,7 @@ import 'package:scamshield/screens/trends_screen.dart';
 import 'package:scamshield/theme.dart';
 
 import 'support/app_fonts.dart';
+import 'support/isolated_db.dart';
 
 class _Case {
   final String name;
@@ -99,6 +100,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+  useIsolatedDatabase();
 
   // flutter test renders text in the Ahem test font (every glyph a full em
   // wide) unless the app's real font is loaded, which reports overflows that

@@ -33,6 +33,7 @@ import 'package:scamshield/screens/simple_home_screen.dart';
 import 'package:scamshield/theme.dart';
 
 import 'support/app_fonts.dart';
+import 'support/isolated_db.dart';
 
 final String? _outDir = Platform.environment['SCAMSHIELD_SHOTS_DIR'];
 final double _dpr =
@@ -54,9 +55,7 @@ Future<void> _loadFonts() async {
   );
   if (material.existsSync()) {
     final loader = FontLoader('MaterialIcons')
-      ..addFont(
-        Future.value(ByteData.sublistView(material.readAsBytesSync())),
-      );
+      ..addFont(Future.value(ByteData.sublistView(material.readAsBytesSync())));
     await loader.load();
   }
   try {
@@ -95,6 +94,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+  useIsolatedDatabase();
 
   setUpAll(() async {
     if (_outDir != null) await _loadFonts();
@@ -148,31 +148,82 @@ void main() {
   final skip = _outDir == null;
   const tall = Size(393, 1500);
 
-  testWidgets('home', skip: skip, (t) => shoot(t, 'home', const MainNavigation()));
-  testWidgets('home_full', skip: skip,
-      (t) => shoot(t, 'home_full', const MainNavigation(), size: tall));
+  testWidgets(
+    'home',
+    skip: skip,
+    (t) => shoot(t, 'home', const MainNavigation()),
+  );
+  testWidgets(
+    'home_full',
+    skip: skip,
+    (t) => shoot(t, 'home_full', const MainNavigation(), size: tall),
+  );
   testWidgets('scan', skip: skip, (t) => shoot(t, 'scan', const ScanScreen()));
-  testWidgets('scan_result_scam', skip: skip,
-      (t) => shoot(t, 'scan_result_scam', const ScanScreen(),
-          size: const Size(393, 1900), act: (t) => scan(t, _scamText)));
-  testWidgets('scan_result_safe', skip: skip,
-      (t) => shoot(t, 'scan_result_safe', const ScanScreen(),
-          size: tall, act: (t) => scan(t, _safeText)));
-  testWidgets('simple_home', skip: skip,
-      (t) => shoot(t, 'simple_home', const SimpleHomeScreen()));
-  testWidgets('login', skip: skip, (t) => shoot(t, 'login', const LoginScreen()));
-  testWidgets('profile', skip: skip,
-      (t) => shoot(t, 'profile', const ProfileScreen(), size: tall));
-  testWidgets('history', skip: skip,
-      (t) => shoot(t, 'history', const HistoryScreen()));
-  testWidgets('learn', skip: skip,
-      (t) => shoot(t, 'learn', const LearnScreen(), size: tall));
-  testWidgets('breach', skip: skip,
-      (t) => shoot(t, 'breach', const BreachScreen()));
-  testWidgets('family', skip: skip,
-      (t) => shoot(t, 'family', const FamilyScreen()));
-  testWidgets('qr_result_link', skip: skip,
-      (t) => shoot(t, 'qr_result_link',
-          const QrResultScreen(raw: 'https://sbi.co.in.verify-login.top/kyc'),
-          size: tall));
+  testWidgets(
+    'scan_result_scam',
+    skip: skip,
+    (t) => shoot(
+      t,
+      'scan_result_scam',
+      const ScanScreen(),
+      size: const Size(393, 1900),
+      act: (t) => scan(t, _scamText),
+    ),
+  );
+  testWidgets(
+    'scan_result_safe',
+    skip: skip,
+    (t) => shoot(
+      t,
+      'scan_result_safe',
+      const ScanScreen(),
+      size: tall,
+      act: (t) => scan(t, _safeText),
+    ),
+  );
+  testWidgets(
+    'simple_home',
+    skip: skip,
+    (t) => shoot(t, 'simple_home', const SimpleHomeScreen()),
+  );
+  testWidgets(
+    'login',
+    skip: skip,
+    (t) => shoot(t, 'login', const LoginScreen()),
+  );
+  testWidgets(
+    'profile',
+    skip: skip,
+    (t) => shoot(t, 'profile', const ProfileScreen(), size: tall),
+  );
+  testWidgets(
+    'history',
+    skip: skip,
+    (t) => shoot(t, 'history', const HistoryScreen()),
+  );
+  testWidgets(
+    'learn',
+    skip: skip,
+    (t) => shoot(t, 'learn', const LearnScreen(), size: tall),
+  );
+  testWidgets(
+    'breach',
+    skip: skip,
+    (t) => shoot(t, 'breach', const BreachScreen()),
+  );
+  testWidgets(
+    'family',
+    skip: skip,
+    (t) => shoot(t, 'family', const FamilyScreen()),
+  );
+  testWidgets(
+    'qr_result_link',
+    skip: skip,
+    (t) => shoot(
+      t,
+      'qr_result_link',
+      const QrResultScreen(raw: 'https://sbi.co.in.verify-login.top/kyc'),
+      size: tall,
+    ),
+  );
 }

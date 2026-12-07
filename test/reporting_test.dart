@@ -21,6 +21,7 @@ import 'package:scamshield/theme.dart';
 import 'package:scamshield/widgets/report_wrong_answer_sheet.dart';
 
 import 'support/app_fonts.dart';
+import 'support/isolated_db.dart';
 
 Future<void> _noConsent() => PreferencesRepository().setConsent(false);
 
@@ -32,6 +33,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+  useIsolatedDatabase();
   setUpAll(loadAppFonts);
 
   setUp(() {

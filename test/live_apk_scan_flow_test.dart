@@ -27,6 +27,7 @@ import 'package:scamshield/services/scanner_service.dart';
 import 'package:scamshield/theme.dart';
 
 import 'support/app_fonts.dart';
+import 'support/isolated_db.dart';
 
 final String? _liveUrl = Platform.environment['SCAMSHIELD_LIVE_URL'];
 final String? _apk = Platform.environment['SCAMSHIELD_TEST_APK'];
@@ -43,6 +44,7 @@ void main() {
     HttpOverrides.global = null;
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
+    useIsolatedDatabase();
     await loadAppFonts();
     SharedPreferences.setMockInitialValues({});
     await BackendConfig.init();

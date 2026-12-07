@@ -15,6 +15,7 @@ import 'package:scamshield/screens/simple_home_screen.dart';
 import 'package:scamshield/services/simple_mode_service.dart';
 
 import 'support/app_fonts.dart';
+import 'support/isolated_db.dart';
 
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
@@ -29,6 +30,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+  useIsolatedDatabase();
   setUpAll(loadAppFonts);
 
   testWidgets('Simple Mode switches the whole app on and off', (tester) async {

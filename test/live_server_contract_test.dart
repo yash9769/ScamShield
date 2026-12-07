@@ -30,6 +30,7 @@ import 'package:scamshield/services/osint_service.dart';
 import 'package:scamshield/services/scam_detector.dart';
 import 'package:scamshield/services/scanner_service.dart';
 import 'package:scamshield/services/verdict_feedback_service.dart';
+import 'support/isolated_db.dart';
 
 final String? _liveUrl = Platform.environment['SCAMSHIELD_LIVE_URL'];
 final String _skip = 'set SCAMSHIELD_LIVE_URL to run against a live server';
@@ -45,6 +46,7 @@ void main() {
     HttpOverrides.global = null;
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
+    useIsolatedDatabase();
     SharedPreferences.setMockInitialValues({});
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
