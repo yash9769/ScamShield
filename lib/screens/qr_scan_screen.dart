@@ -33,11 +33,18 @@ class _QrScanScreenState extends State<QrScanScreen> {
   }
 
   Future<void> _ensureCameraPermission() async {
-    final status = await Permission.camera.request();
+    var granted = false;
+    try {
+      granted = (await Permission.camera.request()).isGranted;
+    } catch (e) {
+      // Treat a failed request as a refusal: the screen then explains how to
+      // allow the camera, instead of spinning forever.
+      debugPrint('Camera permission request failed: $e');
+    }
     if (!mounted) return;
     setState(() {
       _checkingPermission = false;
-      _permissionDenied = !status.isGranted;
+      _permissionDenied = !granted;
     });
   }
 
@@ -80,7 +87,10 @@ class _QrScanScreenState extends State<QrScanScreen> {
                   );
                 },
               ),
-              onPressed: () => _controller.toggleTorch(),
+              // Phones without a flash, or a camera still starting, refuse.
+              onPressed: () => _controller.toggleTorch().catchError(
+                (Object e) => debugPrint('Torch unavailable: $e'),
+              ),
             ),
         ],
       ),

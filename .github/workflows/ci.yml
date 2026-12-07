@@ -22,12 +22,34 @@ jobs:
           python-version: "3.12"
           cache: pip
 
+      - name: Install Tesseract (screenshot OCR)
+        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
+
       - name: Install dependencies
         run: pip install -r server/requirements.txt
 
       - name: Run tests
         working-directory: server
-        run: python -m pytest test_server.py test_dpdp_privacy.py test_domain_intel.py -q
+        run: python -m pytest test_server.py test_dpdp_privacy.py test_domain_intel.py test_media_and_routes.py test_accounts.py test_heuristic.py test_ai_providers.py test_apk_scan.py test_lookalike.py test_client_reports.py test_reported_cases.py test_message_corpus.py -q
+
+      # These suites talk to a real running server over HTTP (dashboard
+      # authorization, audit-log redaction, every public endpoint). The key is
+      # the test-only one those files already contain; it is not a secret.
+      - name: Run endpoint tests against a running server
+        working-directory: server
+        env:
+          ADMIN_API_KEY: scamshield_admin_sec_key_2026
+          SESSION_SECRET_KEY: ci-only-session-secret-not-used-anywhere-else
+        run: |
+          python -m uvicorn main:app --port 8000 > uvicorn.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8000/health && break
+            sleep 1
+          done
+          # test_security_remediation.py goes last: it floods /analyze on
+          # purpose to prove the rate limiter answers 429, which would then
+          # throttle any suite that ran after it.
+          python -m pytest test_adversarial_qa.py test_all_endpoints.py test_security_remediation.py -q || { cat uvicorn.log; exit 1; }
 
       - name: Audit dependencies for known vulnerabilities
         run: |
@@ -51,9 +73,18 @@ jobs:
         with:
           persist-credentials: false
 
+      # Pinned on purpose. An unpinned `stable` moves under us: Flutter > 3.47
+      # deprecates package:flutter/material.dart, so `flutter analyze` reported
+      # 43 infos (every screen) and failed the build with no change to the code.
+      # Move this pin together with the material_ui migration, not by accident.
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: 3.44.3
+
+      # sqflite_common_ffi (used by the widget tests) loads libsqlite3.so.
+      - name: Install SQLite (widget tests)
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
 
       - name: Install packages
         run: flutter pub get

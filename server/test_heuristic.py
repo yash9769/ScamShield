@@ -61,3 +61,34 @@ def test_otp_request_vs_delivery():
 def test_keywords_match_whole_words_only():
     assert main._keyword_hits(["pin", "win"], "your shipping window") == []
     assert main._keyword_hits(["pin"], "enter your pin now") == ["pin"]
+
+
+def test_electricity_cut_tonight_is_not_safe():
+    """Real SMS say "will be cut tonight", not only "cut off" or "disconnected"."""
+    r = main.heuristic_analyze(
+        "Your electricity connection will be cut tonight at 9:30 pm. "
+        "Call our officer on 9876543210 immediately."
+    )
+    assert r.classification != main.ScamClassification.safe
+    assert any("Disconnection" in x.label for x in r.reasons)
+
+
+def test_digital_arrest_call_is_a_scam():
+    r = main.heuristic_analyze(
+        "This is the CBI cyber crime branch. A parcel in your name has been found with illegal "
+        "items and you are under digital arrest. Stay on this video call and transfer your money "
+        "to a safe account immediately to clear your name."
+    )
+    assert r.classification == main.ScamClassification.scam
+    assert any("Digital arrest" in x.label for x in r.reasons)
+
+
+def test_an_official_demanding_money_is_not_safe():
+    r = main.heuristic_analyze("Customs department: send the amount to this account today to release your parcel.")
+    assert r.classification != main.ScamClassification.safe
+
+
+def test_ordinary_police_and_tax_mentions_stay_safe():
+    for t in ("The police verification for the flat is done. Collect the form tomorrow.",
+              "Reminder: file your income tax return before July 31."):
+        assert main.heuristic_analyze(t).classification == main.ScamClassification.safe, t

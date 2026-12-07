@@ -18,6 +18,8 @@ import 'cybercrime_screen.dart';
 import 'language_screen.dart';
 import '../services/localization_service.dart';
 import '../services/simple_mode_service.dart';
+import '../services/sms_screening_service.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../services/data_change_notifier.dart';
 
 enum ProtectionState {
@@ -68,9 +70,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       text: UserProfileService.nameNotifier.value,
     );
     final titleController = TextEditingController(
-      text: UserProfileService.titleNotifier.value.replaceAll(
-        'Intelligence Level: ',
-        '',
+      text: UserProfileService.displayTitle(
+        UserProfileService.titleNotifier.value,
       ),
     );
     String selectedAvatar = UserProfileService.avatarNotifier.value;
@@ -96,7 +97,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   'Choose Avatar:',
                   style: TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 12,
+                    fontSize: 13,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -173,9 +174,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 final newTitle = titleController.text.trim();
                 await UserProfileService.updateProfile(
                   name: newName.isNotEmpty ? newName : null,
-                  title: newTitle.isNotEmpty
-                      ? 'Intelligence Level: $newTitle'
-                      : null,
+                  title: newTitle.isNotEmpty ? newTitle : null,
                   avatarUrl: selectedAvatar,
                 );
                 if (ctx.mounted) Navigator.pop(ctx);
@@ -195,6 +194,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       ),
     );
+  }
+
+  /// Turning on automatic SMS checks. Explained first, because it is one of
+  /// Android's most sensitive permissions and the person should know exactly
+  /// what it does and does not do.
+  Future<void> _onToggleSms(bool wantsOn) async {
+    if (!wantsOn) {
+      await SmsScreeningService.disable();
+      return;
+    }
+    final proceed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(LocalizationService.tr('sms_title')),
+        content: Text(LocalizationService.tr('sms_explain')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(LocalizationService.tr('vault_cancel')),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(LocalizationService.tr('sms_turn_on')),
+          ),
+        ],
+      ),
+    );
+    if (proceed != true || !mounted) return;
+    final ok = await SmsScreeningService.requestPermissionAndEnable();
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(LocalizationService.tr('sms_denied')),
+          action: SnackBarAction(
+            label: LocalizationService.tr('sms_settings'),
+            onPressed: openAppSettings,
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _onToggleSimpleMode(bool wantsOn) async {
@@ -245,7 +284,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: const Text(
               'Turn on',
               style: TextStyle(
-                color: Colors.black,
+                color: AppColors.onPrimary,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -274,7 +313,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Secure Sign Out?'),
+        title: const Text('Sign out?'),
         content: const Text(
           'You will be returned to the sign-in screen. Your saved data stays on this device.',
           style: TextStyle(color: AppColors.textSecondary),
@@ -339,7 +378,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             SizedBox(height: 10),
             Text(
               'Features & Integrations:',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
             ),
             SizedBox(height: 4),
             Text(
@@ -347,7 +386,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               '- Static APK Analysis (Androguard & YARA)\n'
               '- VirusTotal & Safe Browsing threat intel APIs\n'
               '- SQLite local database with zero dummy records',
-              style: TextStyle(fontSize: 12, height: 1.5),
+              style: TextStyle(fontSize: 13, height: 1.5),
             ),
           ],
         ),
@@ -358,7 +397,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: const Text(
               'Close',
               style: TextStyle(
-                color: Colors.black,
+                color: AppColors.onPrimary,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -371,7 +410,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: AppBar(title: Text(LocalizationService.tr('pf_title'))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -382,7 +421,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 28),
             Reveal(
               delay: Reveal.step(2),
-              child: _buildSectionHeader('Protection'),
+              child: _buildSectionHeader(LocalizationService.tr('pf_protect')),
             ),
             const SizedBox(height: 12),
             Reveal(
@@ -392,8 +431,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   valueListenable: SettingsService.threatAlerts,
                   builder: (ctx, enabled, _) => _buildSettingItem(
                     Icons.notifications_active_outlined,
-                    'Threat Alerts',
-                    'Real-time scam notifications',
+                    LocalizationService.tr('pf_alerts_t'),
+                    LocalizationService.tr('pf_alerts_s'),
                     hasSwitch: true,
                     switchValue: enabled,
                     onChanged: (v) => SettingsService.setThreatAlerts(v),
@@ -403,17 +442,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   valueListenable: SettingsService.autoScanClipboard,
                   builder: (ctx, enabled, _) => _buildSettingItem(
                     Icons.content_paste_search,
-                    'Clipboard Check',
-                    'Offer to scan copied links and messages',
+                    LocalizationService.tr('pf_clip_t'),
+                    LocalizationService.tr('pf_clip_s'),
                     hasSwitch: true,
                     switchValue: enabled,
                     onChanged: (v) => SettingsService.setAutoScanClipboard(v),
                   ),
                 ),
+                ValueListenableBuilder<bool>(
+                  valueListenable: SmsScreeningService.isActive,
+                  builder: (ctx, on, _) => _buildSettingItem(
+                    Icons.sms_outlined,
+                    LocalizationService.tr('sms_title'),
+                    LocalizationService.tr('sms_sub'),
+                    hasSwitch: true,
+                    switchValue: on,
+                    onChanged: _onToggleSms,
+                  ),
+                ),
                 _buildSettingItem(
                   Icons.history,
-                  'Scan History',
-                  '${_stats?.totalScans ?? 0} record(s) in local SQLite database',
+                  LocalizationService.tr('pf_hist_t'),
+                  LocalizationService.tr(
+                    'pf_hist_s',
+                  ).replaceAll('{n}', '${_stats?.totalScans ?? 0}'),
                   hasSwitch: false,
                   onTap: () => Navigator.push(
                     context,
@@ -425,7 +477,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 28),
             Reveal(
               delay: Reveal.step(4),
-              child: _buildSectionHeader('Account and data'),
+              child: _buildSectionHeader(LocalizationService.tr('pf_data')),
             ),
             const SizedBox(height: 12),
             Reveal(
@@ -435,8 +487,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   valueListenable: SimpleModeService.enabled,
                   builder: (ctx, simple, _) => _buildSettingItem(
                     Icons.accessibility_new,
-                    'Simple Mode',
-                    'One big button, plain-language warnings, no jargon',
+                    LocalizationService.tr('pf_simple_t'),
+                    LocalizationService.tr('pf_simple_s'),
                     hasSwitch: true,
                     switchValue: simple,
                     onChanged: _onToggleSimpleMode,
@@ -454,8 +506,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 _buildSettingItem(
                   Icons.family_restroom,
-                  'Family Protection',
-                  'Get alerted when a relative scans something dangerous',
+                  LocalizationService.tr('pf_family_t'),
+                  LocalizationService.tr('pf_family_s'),
                   hasSwitch: false,
                   onTap: () => Navigator.push(
                     context,
@@ -464,8 +516,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 _buildSettingItem(
                   Icons.local_police_outlined,
-                  'Report a cybercrime',
-                  'Call 1930, open the portal, make an evidence PDF',
+                  LocalizationService.tr('pf_report_t'),
+                  LocalizationService.tr('pf_report_s'),
                   hasSwitch: false,
                   onTap: () => Navigator.push(
                     context,
@@ -516,8 +568,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 _buildSettingItem(
                   Icons.logout,
-                  'Secure Sign Out',
-                  'Return to authentication screen',
+                  'Sign out',
+                  'You can sign back in at any time',
                   hasSwitch: false,
                   isDestructive: true,
                   onTap: _showSignOutDialog,
@@ -544,7 +596,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   backgroundColor: AppColors.surfaceLight,
                   // foregroundImage covers the icon once it loads, and the
                   // icon stays if it can't (offline, blocked host).
-                  foregroundImage: NetworkImage(avatar),
+                  foregroundImage: avatar.isEmpty ? null : NetworkImage(avatar),
                   child: const Icon(
                     Icons.person_rounded,
                     size: 44,
@@ -564,7 +616,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   child: const Icon(
                     Icons.edit_rounded,
-                    color: Colors.black,
+                    color: AppColors.onPrimary,
                     size: 13,
                   ),
                 ),
@@ -581,11 +633,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ValueListenableBuilder<String>(
           valueListenable: UserProfileService.titleNotifier,
           builder: (ctx, title, _) => Text(
-            title,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 13,
-            ),
+            UserProfileService.displayTitle(title),
+            style: AppText.bodyMuted,
           ),
         ),
       ],
@@ -602,9 +651,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(width: 12),
         Expanded(
           child: _buildSecurityCard(
-            'Encryption',
-            'AES-256',
-            Icons.lock_outline_rounded,
+            'Scams caught',
+            '${(_stats?.scamCount ?? 0) + (_stats?.suspiciousCount ?? 0)}',
+            Icons.gpp_maybe_outlined,
           ),
         ),
       ],
@@ -619,13 +668,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.surfaceLight),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: AppColors.textSecondary, size: 20),
+          Icon(icon, color: AppColors.textSecondary, size: 22),
           const SizedBox(height: AppSpacing.md),
-          Text(value, style: AppText.title),
+          Text(value, style: AppText.display),
           const SizedBox(height: 2),
           Text(label, style: AppText.secondary),
         ],
@@ -743,12 +793,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          title,
-                          style: AppText.subheading.copyWith(
-                            color: isDestructive
-                                ? AppColors.danger
-                                : AppColors.textPrimary,
+                        Flexible(
+                          child: Text(
+                            title,
+                            style: AppText.subheading.copyWith(
+                              color: isDestructive
+                                  ? AppColors.danger
+                                  : AppColors.textPrimary,
+                            ),
                           ),
                         ),
                         // "Active" on every row was noise; only a state that
@@ -768,7 +820,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               statusText,
                               style: TextStyle(
                                 color: statusColor,
-                                fontSize: 10,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),

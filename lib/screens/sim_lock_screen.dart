@@ -184,7 +184,7 @@ class _SimLockScreenState extends State<SimLockScreen> {
               Text(
                 'Device status',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 13,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textSecondary,
                   letterSpacing: 0,
@@ -203,14 +203,14 @@ class _SimLockScreenState extends State<SimLockScreen> {
                     e.key,
                     style: const TextStyle(
                       color: AppColors.textSecondary,
-                      fontSize: 12,
+                      fontSize: 13,
                     ),
                   ),
                   Text(
                     e.value,
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 12,
+                      fontSize: 13,
                       color: AppColors.textPrimary,
                     ),
                   ),
@@ -242,23 +242,26 @@ class _SimLockScreenState extends State<SimLockScreen> {
                 size: 20,
               ),
               SizedBox(width: 8),
-              Text(
-                'SIM SWAP THREAT INDICATORS',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                  color: AppColors.warning,
+              Expanded(
+                child: Text(
+                  'Signs your SIM may have been swapped',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 16,
+                    color: AppColors.warning,
+                  ),
                 ),
               ),
             ],
           ),
           SizedBox(height: 10),
           Text(
-            '• Unexpected "No Service" status when in normal coverage.\n'
-            '• Unrequested SMS from your mobile carrier about SIM change.\n'
-            '• Sudden loss of mobile data & 2FA SMS messages.',
+            '• "No service" where your signal is normally fine.\n'
+            '• An SMS from your mobile operator about a SIM change you did '
+            'not ask for.\n'
+            '• Mobile data and OTP messages suddenly stop arriving.',
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 15,
               height: 1.5,
               color: AppColors.textPrimary,
             ),
@@ -292,7 +295,7 @@ class _SimLockScreenState extends State<SimLockScreen> {
               Text(
                 'What you can do',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 13,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textSecondary,
                   letterSpacing: 0,
@@ -306,7 +309,7 @@ class _SimLockScreenState extends State<SimLockScreen> {
             '2. Contact your mobile operator and request a Verbal Passcode for porting.\n'
             '3. Migrate 2FA from SMS to Authenticator App or FIDO2 keys.',
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               height: 1.5,
               color: AppColors.textPrimary,
             ),
@@ -317,22 +320,26 @@ class _SimLockScreenState extends State<SimLockScreen> {
   }
 
   Widget _buildSetSimLockButton() {
-    return SizedBox(
-      height: 52,
-      child: ElevatedButton.icon(
-        onPressed: () async {
-          try {
-            await AppSettings.openAppSettings(type: AppSettingsType.security);
-          } catch (_) {
-            await AppSettings.openAppSettings();
-          }
-        },
-        icon: const Icon(Icons.settings, color: Colors.black),
-        label: const Text(
-          'OPEN DEVICE SECURITY SETTINGS',
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
-        ),
-        style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+    return ElevatedButton(
+      onPressed: () async {
+        try {
+          await AppSettings.openAppSettings(type: AppSettingsType.security);
+        } catch (_) {
+          await AppSettings.openAppSettings();
+        }
+      },
+      child: const Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.settings, size: 20),
+          SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              'Open security settings',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ],
       ),
     );
   }

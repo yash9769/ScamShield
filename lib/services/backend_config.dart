@@ -99,6 +99,19 @@ class BackendConfig {
     return base + const Duration(seconds: 60);
   }
 
+  /// False while a hosted server may still be asleep, so the first check can
+  /// take up to a minute. Always true for the local development server.
+  static bool get isAwake {
+    if (isDefault) return true;
+    final until = _awakeUntil;
+    return until != null && DateTime.now().isBefore(until);
+  }
+
+  /// A real request just succeeded, so the server is plainly awake.
+  static void markAwake() {
+    _awakeUntil = DateTime.now().add(const Duration(minutes: 10));
+  }
+
   /// Wakes the server in the background. Safe to call often; concurrent calls
   /// share one request.
   static Future<void> warmUp() {
@@ -179,7 +192,13 @@ class BackendConfig {
     'abuseipdb': 'AbuseIPDB',
     'androguard': 'APK analysis (androguard)',
     'yara': 'YARA malware rules',
-    'gemini_available': 'AI analysis (Gemini)',
+    'gemini_available': 'AI analysis',
+    // Each free AI provider the server can ask, in the order it asks them.
+    // Only shown when the server's /selftest reports them.
+    'ai_groq': 'AI: Groq',
+    'ai_nvidia': 'AI: NVIDIA',
+    'ai_cerebras': 'AI: Cerebras',
+    'ai_gemini': 'AI: Gemini',
   };
 
   /// Asks the server at [url] (default: the current address) who it is. The
@@ -199,8 +218,9 @@ class BackendConfig {
       final local =
           host == 'localhost' ||
           host == '10.0.2.2' ||
-          RegExp(r'^(10|127|192\.168|172\.(1[6-9]|2\d|3[01]))[.\d]*$')
-              .hasMatch(host);
+          RegExp(
+            r'^(10|127|192\.168|172\.(1[6-9]|2\d|3[01]))[.\d]*$',
+          ).hasMatch(host);
       final response = await http
           .get(Uri.parse('$target/'))
           .timeout(Duration(seconds: local ? 6 : 75));

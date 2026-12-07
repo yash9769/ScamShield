@@ -218,6 +218,37 @@ def init_scam_reports_db():
         cur.execute(
             "CREATE INDEX IF NOT EXISTS idx_feedback_created ON verdict_feedback(created_at)"
         )
+        # "Report a wrong answer": the message text itself, sent only when the
+        # user reviews it and taps Send. Identifiers are masked on arrival.
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS wrong_answer_reports (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                report_hash TEXT NOT NULL UNIQUE,
+                text TEXT NOT NULL,
+                shown TEXT NOT NULL,
+                risk_score INTEGER NOT NULL,
+                expected TEXT NOT NULL,
+                note TEXT,
+                source TEXT,
+                status TEXT NOT NULL DEFAULT 'new',
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        # App crashes and errors, grouped by fingerprint.
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS client_errors (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                fingerprint TEXT NOT NULL UNIQUE,
+                error_type TEXT NOT NULL,
+                message TEXT,
+                stack TEXT,
+                app_version TEXT,
+                platform TEXT,
+                occurrences INTEGER NOT NULL DEFAULT 1,
+                first_seen DATETIME DEFAULT CURRENT_TIMESTAMP,
+                last_seen DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
         conn.commit()
         conn.close()
     except Exception as e:
@@ -249,29 +280,54 @@ def _normalize_indicator(indicator_type: str, value: str) -> str:
 MAX_APK_SIZE    = 100 * 1024 * 1024
 MAX_BATCH_FILES = 20
 
-# ── Groq (preferred) / Gemini SDK ─────────────────────────────────────────────
-GROQ_AVAILABLE   = False
+# ── AI providers ──────────────────────────────────────────────────────────────
+# Groq, NVIDIA, Cerebras and Gemini, tried in that order (AI_PROVIDER_ORDER).
+# See ai_providers.py for the chain, the verdict cache and the "only when
+# unsure" rule that keep the server inside the free tiers.
+import ai_providers  # noqa: E402
+import lookalike  # noqa: E402
+import client_reports  # noqa: E402
+
+GROQ_AVAILABLE   = _use_groq   # Groq also does voice-note transcription
 GEMINI_AVAILABLE = False
 gemini_client    = None
+genai_types      = None
 
-GROQ_MODELS   = ["llama-3.3-70b-versatile", "llama-3.1-70b-versatile", "llama-3.1-8b-instant"]
-GEMINI_MODELS = ["gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash"]
-
-if _use_groq:
-    GROQ_AVAILABLE = True
-    logger.info("[ScamShield] Groq AI ready.")
-else:
+_gemini_key = GEMINI_API_KEY if GEMINI_API_KEY and not GEMINI_API_KEY.startswith("gsk_") else ""
+if _gemini_key:
     try:
         from google import genai
         from google.genai import types as genai_types
-        if GEMINI_API_KEY:
-            gemini_client    = genai.Client(api_key=GEMINI_API_KEY)
-            GEMINI_AVAILABLE = True
-            logger.info("[ScamShield] Gemini AI ready.")
-        else:
-            logger.warning("[ScamShield] No GEMINI_API_KEY or GROQ_API_KEY — heuristic-only mode.")
+        gemini_client    = genai.Client(api_key=_gemini_key)
+        GEMINI_AVAILABLE = True
     except ImportError:
-        logger.warning("[ScamShield] google-genai not installed.")
+        logger.warning("[ScamShield] google-genai not installed; Gemini disabled.")
+
+GEMINI_MODELS = ai_providers.models_for("gemini")
+
+
+async def _gemini_call(model: str, system: str, user: str, timeout: float) -> str:
+    resp = await asyncio.to_thread(
+        gemini_client.models.generate_content,
+        model=model,
+        contents=user,
+        config=genai_types.GenerateContentConfig(
+            system_instruction=system,
+            response_mime_type="application/json",
+            temperature=0.1,
+        ),
+    )
+    return resp.text or ""
+
+
+AI_PROVIDERS = ai_providers.build_providers(gemini_call=_gemini_call if gemini_client else None)
+AI_CACHE     = ai_providers.default_cache()
+AI_AVAILABLE = any(p.configured for p in AI_PROVIDERS)
+if AI_AVAILABLE:
+    logger.info("[ScamShield] AI providers: %s (mode: %s)",
+                ", ".join(p.label for p in AI_PROVIDERS if p.configured), ai_providers.ai_mode())
+else:
+    logger.warning("[ScamShield] No AI key set (GROQ/NVIDIA/CEREBRAS/GEMINI) — rule engine only.")
 
 # ── Androguard ─────────────────────────────────────────────────────────────────
 try:
@@ -364,6 +420,8 @@ class RiskInfo(BaseModel):
     level: str
     score: int
     details: List[str]
+    # Points per finding, drawn as "Risk score breakdown" in the app.
+    breakdown: List[dict] = []
 
 class FileInfo(BaseModel):
     md5: str
@@ -475,7 +533,7 @@ class VerdictAccuracyResponse(BaseModel):
     accuracy_percent: float
     by_classification: dict
 
-# ── Gemini prompt ──────────────────────────────────────────────────────────────
+# ── AI prompt (every provider) ──────────────────────────────────────────────────────────────
 SYSTEM_PROMPT = """You are ScamShield, an elite cybersecurity AI specialising in scam, phishing, and fraud detection.
 
 Analyse the message and return ONLY a JSON object with this exact structure:
@@ -504,6 +562,17 @@ phishing links (shortened URLs, look-alike domains), authority impersonation (IR
 psychological manipulation, OTP sharing requests, investment/job fraud, romance scams,
 delivery fee fraud, fake order confirmation, credential harvesting.
 
+How to judge:
+- A scam asks the reader to DO something risky: open a link, call or reply to a number, share an
+  OTP/PIN/CVV/password, pay a fee, send money, install an app, or move to another chat. Judge the
+  message by what it asks the reader to do and who it claims to be.
+- Genuine bank, delivery, tax and shopping messages also mention OTPs, refunds, debits and orders.
+  A message that only informs, that tells the reader NOT to share an OTP, or that gives an OTP to
+  show the delivery agent at the door, is normally safe.
+- A money request from someone who seems to know the reader is suspicious (30-64), not a scam,
+  unless it also shows scam signs such as a new number, an emergency, secrecy or pressure.
+- A date or the word "today" alone is not urgency.
+
 Be specific — quote exact phrases from the message. If safe, explain why.
 Return ONLY raw JSON — no markdown, no explanation text."""
 
@@ -524,81 +593,68 @@ def extract_json(text: str) -> dict:
         return json.loads(m.group(0))
     raise ValueError(f"No JSON in response: {text[:200]}")
 
-# ── Groq AI analysis ──────────────────────────────────────────────────────────────────────────────────
-import httpx as _httpx
-
-async def analyze_with_groq(text: str) -> Optional[AnalysisResult]:
-    if not GROQ_AVAILABLE:
-        return None
-    for model in GROQ_MODELS:
-        try:
-            async with _httpx.AsyncClient(timeout=15.0) as client:
-                resp = await client.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {_groq_key}",
-                        "Content-Type": "application/json",
-                    },
-                    json={
-                        "model": model,
-                        "messages": [
-                            {"role": "system", "content": SYSTEM_PROMPT},
-                            {"role": "user", "content": f"Analyse this for scam indicators:\n\n{text}"},
-                        ],
-                        "temperature": 0.1,
-                        "response_format": {"type": "json_object"},
-                        "max_tokens": 1024,
-                    },
-                )
-            resp.raise_for_status()
-            raw = resp.json()["choices"][0]["message"]["content"]
-            data = extract_json(raw)
-            data["riskScore"] = max(0, min(100, int(data.get("riskScore", 0))))
-            data["aiPowered"] = True
-            valid = {c.value for c in IconCategory}
-            for r in data.get("reasons", []):
-                if r.get("iconCategory") not in valid:
-                    r["iconCategory"] = "suspicious"
-            logger.info(f"Groq {model} succeeded")
-            return AnalysisResult(**data)
-        except Exception as e:
-            logger.warning(f"Groq {model} failed: {str(e)[:120]}")
+# ── AI analysis pipeline ──────────────────────────────────────────────────────
+def _ai_data_to_result(data: dict) -> AnalysisResult:
+    """Validates a model's JSON into an AnalysisResult. Raises on anything that
+    does not fit, so the chain moves on to the next provider."""
+    data = dict(data)
+    data["riskScore"] = max(0, min(100, int(data.get("riskScore", 0))))
+    data["aiPowered"] = True
+    valid = {c.value for c in IconCategory}
+    reasons = []
+    for r in data.get("reasons") or []:
+        if not isinstance(r, dict):
             continue
-    logger.warning("All Groq models failed — heuristic fallback.")
-    return None
-
-# ── Gemini AI analysis ──────────────────────────────────────────────────────────────────────────────────
-async def analyze_with_gemini(text: str) -> Optional[AnalysisResult]:
-    if not gemini_client:
-        return None
-    for model in GEMINI_MODELS:
+        r = dict(r)
+        if r.get("iconCategory") not in valid:
+            r["iconCategory"] = "suspicious"
         try:
-            resp = await asyncio.to_thread(
-                gemini_client.models.generate_content,
-                model=model,
-                contents=f"Analyse this for scam indicators:\n\n{text}",
-                config=genai_types.GenerateContentConfig(
-                    system_instruction=SYSTEM_PROMPT,
-                    response_mime_type="application/json",
-                    temperature=0.1,
-                ),
-            )
-            data = extract_json(resp.text)
-            data["riskScore"] = max(0, min(100, int(data.get("riskScore", 0))))
-            data["aiPowered"] = True
-            valid = {c.value for c in IconCategory}
-            for r in data.get("reasons", []):
-                if r.get("iconCategory") not in valid:
-                    r["iconCategory"] = "suspicious"
-            return AnalysisResult(**data)
-        except Exception as e:
-            err = str(e)
-            logger.warning(f"Gemini {model} failed: {err[:120]}")
-            if any(x in err.upper() for x in ["RESOURCE_EXHAUSTED", "QUOTA", "NOT_FOUND", "404"]):
-                continue
-            return None
-    logger.warning("All Gemini models failed — heuristic fallback.")
-    return None
+            r["scoreContribution"] = max(0, min(100, int(r.get("scoreContribution", 0))))
+        except (TypeError, ValueError):
+            r["scoreContribution"] = 0
+        reasons.append(r)
+    data["reasons"] = reasons
+    # The score decides the label, not the model's own word for it, so the
+    # bands in the prompt are what the user actually sees.
+    score = data["riskScore"]
+    data["classification"] = "scam" if score >= 65 else "suspicious" if score >= 30 else "safe"
+    return AnalysisResult(**data)
+
+
+def _parse_ai_reply(raw: str) -> dict:
+    return _ai_data_to_result(extract_json(raw)).model_dump(mode="json")
+
+
+AI_CHAIN = ai_providers.AIChain(
+    AI_PROVIDERS,
+    SYSTEM_PROMPT,
+    _parse_ai_reply,
+    budget_seconds=ai_providers.default_budget(),
+)
+
+
+async def analyze_text(text: str) -> AnalysisResult:
+    """The one verdict pipeline behind /analyze, /analyze-voice and
+    /analyze-image: rules first, then the cache, then the AI chain only when
+    the rules are not already sure, and the rules' answer if no AI can help."""
+    rules = heuristic_analyze(text)
+    if not AI_CHAIN.configured or not ai_providers.needs_ai(rules.riskScore):
+        return rules
+
+    key = ai_providers.cache_key(text)
+    cached = AI_CACHE.get(key)
+    if cached is not None:
+        return AnalysisResult(**cached)
+
+    outcome = await AI_CHAIN.analyze(text)
+    if outcome.data is None:
+        if outcome.tried:
+            logger.warning("AI chain gave no verdict (tried %s); using rules.", ", ".join(outcome.tried))
+        return rules
+    logger.info("AI verdict from %s:%s", outcome.provider, outcome.model)
+    AI_CACHE.put(key, outcome.data)
+    return AnalysisResult(**outcome.data)
+
 
 # ── Heuristic fallback (comprehensive keyword engine) ─────────────────────────
 FINANCIAL_KW = [
@@ -658,13 +714,24 @@ OTP_REQUEST_RE = re.compile(
 # Threats to cut a service off: the electricity / SIM / gas bill scam.
 DISCONNECTION_RE = re.compile(
     r'\b(electricity|power|light|gas|water|connection|sim|mobile number|number|service)\b[^.]{0,50}'
-    r'\b(disconnect\w*|cut\s+off|deactivat\w*|be\s+blocked|suspend\w*)\b'
+    r'\b(disconnect\w*|cut\s+off|be\s+cut|deactivat\w*|be\s+blocked|suspend\w*)\b'
     r'|\b(disconnect\w*|deactivat\w*)\b[^.]{0,40}\b(tonight|today|within)\b',
+    re.IGNORECASE)
+# The "digital arrest" scam: a caller posing as the CBI, police or customs
+# keeps the person on a video call until they move money to a "safe account".
+DIGITAL_ARREST_RE = re.compile(r'\bdigital\s+arrest\b|\bunder\s+(digital\s+)?arrest\b', re.IGNORECASE)
+AUTHORITY_RE = re.compile(
+    r'\b(cbi|cyber\s*crime(\s+branch)?|police|customs|narcotics|enforcement\s+directorate|trai|income\s+tax|supreme\s+court|rbi)\b',
+    re.IGNORECASE)
+OFFICIAL_DEMAND_RE = re.compile(
+    r'\bsafe\s+account\b'
+    r'|\b(transfer|send|deposit)\b[^.]{0,40}\b(money|amount|funds|savings)\b'
+    r'|\bstay\s+on\s+(the\s+)?(video\s+)?call\b',
     re.IGNORECASE)
 # Money demanded up front to release a prize, loan, parcel or job.
 ADVANCE_FEE_RE = re.compile(
     r'\b(processing|registration|clearance|release|delivery|activation|verification|customs)\s+(fee|fees|charge|charges)\b'
-    r'|\b(pay|deposit|transfer|send)\b[^.]{0,30}\b(fee|charges?|tax)\b[^.]{0,30}\b(to\s+)?(claim|release|receive|activate|unlock)\b',
+    r'|\b(pay|deposit|transfer|send)\b[^.]{0,30}\b(fee|charges?|tax|gst)\b[^.]{0,30}\b(to\s+)?(claim|release|receive|activate|unlock)\b',
     re.IGNORECASE)
 
 
@@ -687,6 +754,23 @@ def _keyword_hits(keywords: list, lower: str) -> list:
 
 
 PHONE_RE = re.compile(r'(\+?\d[\d\s\-(.)]{7,}\d)')
+
+# ── Patterns added from a corpus of realistic Indian scam messages ───────────
+# (kept identical to lib/services/scam_detector.dart; server/message_corpus.json
+# is the shared test set that checks both)
+_EARNINGS_RE = re.compile(r'\bearn\b.{0,40}\b(per|a|every)\s+(day|week)\b|\bearn\b.{0,40}\b(daily|weekly)\b|\b(task|registration)\s+deposit\b|\b(like|rate|rating)\b.{0,30}\b(videos?|hotels?|products?|reviews?)\b.{0,40}\bearn\b', re.IGNORECASE)
+_MISTAKE_RE = re.compile(r'\bby\s+(a\s+)?mistake\b.{0,80}\b(send|return|refund|transfer|give)\b.{0,30}\bback\b', re.IGNORECASE)
+_APK_RE = re.compile(r'\.apk\b', re.IGNORECASE)
+_INSTALL_RE = re.compile(r'\b(install|download)\b.{0,25}\b(app|apk)\b', re.IGNORECASE)
+_REMOTE_RE = re.compile(r'\b(anydesk|teamviewer|quicksupport|rustdesk|airdroid|alpemix|aweray)\b', re.IGNORECASE)
+_REWARD_RE = re.compile(r'\b(claim|redeem|scratch)\b.{0,40}\b(reward|gift|prize|cashback|iphone)\b|\b(scratch|claim)\s+now\b|\byou\s+(have\s+)?won\b.{0,40}\b(iphone|gift|rs|lakh|prize)', re.IGNORECASE)
+_INVEST_RE = re.compile(r'\b\d{3,4}\s*%\s*(guaranteed\s+)?(returns?|profit)\b|\bguaranteed\s+returns?\b|\bdoubl\w*\b.{0,25}\b(money|btc|bitcoin|crypto|investment|offer)\b|\b(vip|premium)\s+(stock|trading|signal|tips?)\s+(group|channel)\b|\b(send|deposit)\b.{0,30}\b(btc|bitcoin|eth|usdt)\b', re.IGNORECASE)
+_EMERGENCY_A_RE = re.compile(r'\b(stuck|stranded)\b.{0,30}\b(abroad|airport|hospital|foreign)\b|\blost\s+my\s+(wallet|phone|passport)\b|\bin\s+(a\s+)?hospital\b', re.IGNORECASE)
+_EMERGENCY_B_RE = re.compile(r'\b(send|transfer|pay)\b.{0,30}\b(rs\.?|₹|upi|money|\d{3,})', re.IGNORECASE)
+_LOCK_RE = re.compile(r'\b(account|netbanking|net\s+banking|card|wallet|upi|kyc)\b.{0,40}\b(locked|blocked|suspended|deactivated|frozen|expired|pending)\b', re.IGNORECASE)
+_REFUND_RE = re.compile(r'\brefund\b.{0,60}\b(pending|approved|on\s+hold|credited)\b|\b(pending|approved)\b.{0,30}\brefund\b', re.IGNORECASE)
+_DELIVERED_OTP_RE = re.compile(r"\b(otp|code|password)\b.{0,60}\bis\s+\d{4,8}\b|\b\d{4,8}\s+is\s+(your|the)\b", re.IGNORECASE)
+_DO_NOT_SHARE_RE = re.compile(r"\b(do\s+not|never|don'?t)\s+share\b", re.IGNORECASE)
 
 def heuristic_analyze(text: str) -> AnalysisResult:
     lower   = text.lower()
@@ -746,6 +830,13 @@ def heuristic_analyze(text: str) -> AnalysisResult:
             description=f"Found {len(url_m)} link(s). Verify before clicking, especially if unexpected.",
             scoreContribution=pts, iconCategory=IconCategory.link))
 
+    # Web addresses that copy a trusted name (micrisoft.com, paypa1-secure.com).
+    for hit in lookalike.find_lookalikes(text)[:2]:
+        label, why, pts = lookalike.describe(hit)
+        score += pts
+        reasons.append(DetectionReason(label=label, description=why,
+            scoreContribution=pts, iconCategory=IconCategory.link))
+
     if _asks_for_otp(text):
         pts = 30; score += pts
         reasons.append(DetectionReason(label="OTP / Code Sharing Request",
@@ -768,12 +859,51 @@ def heuristic_analyze(text: str) -> AnalysisResult:
                         "Utilities don't disconnect over SMS; check with the provider's official number.",
             scoreContribution=pts, iconCategory=IconCategory.urgency))
 
+    if DIGITAL_ARREST_RE.search(text):
+        pts = 50; score += pts
+        reasons.append(DetectionReason(label='"Digital arrest" threat',
+            description="No police, CBI or court arrests anyone over a call or video call. "
+                        "This is a well-known scam. Hang up and do not send money.",
+            scoreContribution=pts, iconCategory=IconCategory.urgency))
+    elif AUTHORITY_RE.search(text) and OFFICIAL_DEMAND_RE.search(text):
+        pts = 40; score += pts
+        reasons.append(DetectionReason(label='An "official" demanding money',
+            description="It names an authority (police, CBI, customs, a court) and asks you to move money "
+                        "or stay on a call. Real officials do not do this.",
+            scoreContribution=pts, iconCategory=IconCategory.manipulation))
+
     if ADVANCE_FEE_RE.search(text):
         pts = 30; score += pts
         reasons.append(DetectionReason(label="Upfront Fee Demand",
             description="Asks for a fee before you can receive a prize, loan, parcel or job. "
                         "Real prizes and refunds never require paying first.",
             scoreContribution=pts, iconCategory=IconCategory.financial))
+
+
+    has_link = bool(url_m or short_m)
+    extra = [
+        (_EARNINGS_RE.search(text) is not None, 35, 'Too-good-to-be-true earnings', 'Promises large daily or weekly pay for simple tasks, or asks for a deposit to start. This is the common "task / part-time job" scam.', IconCategory.financial, None),
+        (_MISTAKE_RE.search(text) is not None, 45, '"Sent by mistake" request', 'Someone says they sent you money by mistake and asks for it back. Check your own bank statement first: the "credit" is often fake.', IconCategory.manipulation, None),
+        (_APK_RE.search(text) is not None, 40, 'Asks you to install an app file', 'A link to an .apk file installs software from outside the Play Store. Banks and government offices never ask for this.', IconCategory.link, None),
+        (_INSTALL_RE.search(text) is not None, 30, 'Asks you to install an app', 'Messages that push you to install an app to fix a bill, fine or account are a common way to plant spyware.', IconCategory.suspicious, 'link_or_reasons'),
+        (_REMOTE_RE.search(text) is not None, 45, 'Remote-access app', 'Asks you to install a screen-sharing app. This lets a stranger see your screen and OTPs and move your money.', IconCategory.manipulation, None),
+        (_REWARD_RE.search(text) is not None, 30, 'Reward to claim', 'Pushes you to claim a reward or gift through a link. Real rewards do not need a link from an unknown message.', IconCategory.suspicious, 'link'),
+        (_INVEST_RE.search(text) is not None, 40, 'Investment that promises profit', 'Guaranteed or doubled returns do not exist. This is the pattern of crypto and stock-tip fraud.', IconCategory.financial, None),
+        (_LOCK_RE.search(text) is not None, 25, 'Account "problem" with a link', 'Says your account or KYC has a problem and sends you to a link. Banks do not fix accounts through links in messages.', IconCategory.urgency, 'link'),
+        (_REFUND_RE.search(text) is not None, 25, 'Refund with a link', 'A refund you did not ask for, to be claimed through a link or by entering bank details.', IconCategory.financial, 'link'),
+        (_EMERGENCY_A_RE.search(text) is not None and _EMERGENCY_B_RE.search(text) is not None,
+         40, 'Urgent money request from "family"', 'A relative or friend in trouble who needs money sent right now, on an unfamiliar number or UPI id. Call them on their usual number before sending anything.', IconCategory.manipulation, None),
+    ]
+    for hit, pts, label, desc, icon, needs in extra:
+        if not hit:
+            continue
+        if needs == 'link' and not has_link:
+            continue
+        if needs == 'link_or_reasons' and not (has_link or reasons):
+            continue
+        score += pts
+        reasons.append(DetectionReason(label=label, description=desc,
+            scoreContribution=pts, iconCategory=icon))
 
     manip = _keyword_hits(MANIPULATION_KW, lower)
     if manip:
@@ -797,6 +927,13 @@ def heuristic_analyze(text: str) -> AnalysisResult:
         reasons.append(DetectionReason(label="Embedded Phone Number",
             description=f"Found {len(phones)} phone number(s). Scammers embed numbers for direct voice contact with victims.",
             scoreContribution=5, iconCategory=IconCategory.suspicious))
+
+    # A genuine OTP message: the code is delivered, the usual "do not share"
+    # warning is present, nothing asks for it and there is no link. Words like
+    # "transaction" and "Amazon" in it must not push it into "suspicious".
+    if (_DELIVERED_OTP_RE.search(text) and _DO_NOT_SHARE_RE.search(text)
+            and not _asks_for_otp(text) and not has_link):
+        score = min(score, 20)
 
     score = min(score, 100)
 
@@ -1022,13 +1159,20 @@ SECRET_PATTERNS = {
 APK_URL_RE       = re.compile(r"https?://[^\s\"'<>]{4,200}")
 PRINTABLE_STR_RE = re.compile(rb"[\x20-\x7e]{6,}")
 
+# "says" is what the finding means for the person, shown in the app.
 DANGEROUS_PERMS = {
-    "sms":      {"suffixes": ["RECEIVE_SMS", "READ_SMS", "SEND_SMS"],    "score": 30},
-    "overlay":  {"suffixes": ["SYSTEM_ALERT_WINDOW", "BIND_ACCESSIBILITY_SERVICE"], "score": 35},
-    "install":  {"suffixes": ["INSTALL_PACKAGES", "REQUEST_INSTALL_PACKAGES"],      "score": 20},
-    "contacts": {"suffixes": ["READ_CONTACTS", "READ_CALL_LOG"],                    "score": 8},
-    "location": {"suffixes": ["ACCESS_FINE_LOCATION", "ACCESS_BACKGROUND_LOCATION"],"score": 10},
-    "admin":    {"suffixes": ["BIND_DEVICE_ADMIN", "MANAGE_DEVICE_ADMINS"],         "score": 40},
+    "sms":      {"suffixes": ["RECEIVE_SMS", "READ_SMS", "SEND_SMS"],    "score": 30,
+                 "says": "Can read or send your SMS, including bank OTPs"},
+    "overlay":  {"suffixes": ["SYSTEM_ALERT_WINDOW", "BIND_ACCESSIBILITY_SERVICE"], "score": 35,
+                 "says": "Can draw over other apps or control your screen, as banking trojans do"},
+    "install":  {"suffixes": ["INSTALL_PACKAGES", "REQUEST_INSTALL_PACKAGES"],      "score": 20,
+                 "says": "Can install other apps"},
+    "contacts": {"suffixes": ["READ_CONTACTS", "READ_CALL_LOG"],                    "score": 8,
+                 "says": "Can read your contacts or call history"},
+    "location": {"suffixes": ["ACCESS_FINE_LOCATION", "ACCESS_BACKGROUND_LOCATION"],"score": 10,
+                 "says": "Can track your location"},
+    "admin":    {"suffixes": ["BIND_DEVICE_ADMIN", "MANAGE_DEVICE_ADMINS"],         "score": 40,
+                 "says": "Can make itself a device administrator, so it is hard to remove"},
 }
 
 _yara_rules    = None
@@ -1110,6 +1254,72 @@ def _cache_put(k: str, v: dict):
     while len(_SCAN_CACHE) > _CACHE_MAX:
         _SCAN_CACHE.popitem(last=False)
 
+ANDROID_NS_PERMISSION = "{http://schemas.android.com/apk/res/android}permission"
+
+# Hosts whose URLs are XML namespaces or library documentation links. They are
+# in nearly every APK and say nothing about where the app connects. Kept in
+# step with ignoreDomains in lib/services/apk_analyzer_service.dart.
+BOILERPLATE_URL_HOSTS = {
+    "schemas.android.com", "www.w3.org", "w3.org", "ns.adobe.com", "xmlpull.org",
+    "www.xmlpull.org", "schemas.xmlsoap.org", "purl.org", "java.sun.com",
+    "developer.android.com", "kotlinlang.org", "apache.org", "www.apache.org",
+    "youtrack.jetbrains.com", "flutter.dev",
+}
+
+
+def _is_boilerplate_url(url: str) -> bool:
+    try:
+        return (urlparse(url).hostname or "").lower() in BOILERPLATE_URL_HOSTS
+    except ValueError:
+        return False
+
+
+def _component_permissions(apk) -> List[str]:
+    """android:permission values on the manifest's elements, such as
+    BIND_ACCESSIBILITY_SERVICE on a service or BIND_DEVICE_ADMIN on a receiver."""
+    try:
+        manifest = apk.get_android_manifest_xml()
+        if manifest is None:
+            return []
+        return sorted({
+            el.get(ANDROID_NS_PERMISSION)
+            for el in manifest.iter()
+            if isinstance(el.tag, str) and el.get(ANDROID_NS_PERMISSION)
+        })
+    except Exception:
+        return []
+
+
+def _safe_browsing_section(results: List[dict]) -> dict:
+    """The report's Safe Browsing part. "checked" only when Google answered
+    for every address: a key that Google refuses must not read as "all the
+    app's web addresses are clean"."""
+    checked = bool(results) and all(r.get("checked") for r in results)
+    section: dict = {"results": results, "checked": checked}
+    if results and not checked:
+        if not GOOGLE_SAFE_BROWSING_KEY:
+            section["note"] = ("Safe Browsing is not set up on the server, so the "
+                               "app's web addresses were not checked.")
+        else:
+            why = next((r.get("note") for r in results if r.get("note")), "")
+            section["note"] = ("Google Safe Browsing could not check the app's web "
+                               f"addresses. {why}").strip()
+    return section
+
+
+NOT_AN_APP = "This file is not an Android app. It may be damaged or only renamed to .apk."
+
+
+def _is_android_package(contents: bytes) -> bool:
+    """A ZIP that holds an AndroidManifest.xml. Any other ZIP renamed to .apk
+    is not an app, and scoring it would report a made-up risk."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(contents)) as z:
+            return "AndroidManifest.xml" in z.namelist()
+    except (zipfile.BadZipFile, ValueError):
+        return False
+
+
 async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
     with open(apk_path, "rb") as f:
         raw = f.read()
@@ -1129,6 +1339,7 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
 
     # 1. Androguard manifest / permission / cert analysis
     permissions, package_name, certificates = [], "unknown", []
+    component_permissions: List[str] = []
     is_signed, androguard_status = False, "unavailable"
     if ANDROGUARD_AVAILABLE:
         try:
@@ -1137,6 +1348,7 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
             # and a host can restart a service that stops answering.
             apk          = await asyncio.to_thread(AndroguardAPK, apk_path)
             permissions  = apk.get_permissions() or []
+            component_permissions = _component_permissions(apk)
             package_name = apk.get_package() or "unknown"
             is_signed    = apk.is_signed()
             if is_signed:
@@ -1152,20 +1364,24 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
             androguard_status = f"error: {str(e)[:80]}"
             logger.warning(f"Androguard failed: {e}")
 
-    perm_str = " ".join(permissions).upper()
+    # An accessibility service or device-admin receiver is declared on the
+    # app's own components, not requested with <uses-permission>, so
+    # get_permissions() alone never shows the two strongest banking-trojan
+    # signs.
+    perm_str = " ".join(permissions + component_permissions).upper()
     for group, cfg in DANGEROUS_PERMS.items():
         matched = [s for s in cfg["suffixes"] if s in perm_str]
         if matched:
             pts = cfg["score"]; score += pts
-            label = f"Dangerous permission: {', '.join(matched)}"
-            risk_factors.append(f"Dangerous permission group '{group}': {', '.join(matched)} (+{pts} risk points).")
+            label = f"{cfg['says']} ({', '.join(matched)})"
+            risk_factors.append(f"{cfg['says']} ({', '.join(matched)}).")
             risk_breakdown.append({"factor": label, "points": pts, "category": "permissions"})
             dangerous_permissions.extend(matched)
 
     if androguard_status == "success" and not is_signed:
-        risk_factors.append("APK is not cryptographically signed — unusual for legitimate apps.")
+        risk_factors.append("The app is not signed by its maker, which genuine apps always are.")
         score += 20
-        risk_breakdown.append({"factor": "Unsigned APK", "points": 20, "category": "manifest"})
+        risk_breakdown.append({"factor": "Not signed by its maker", "points": 20, "category": "manifest"})
 
     # 2. String extraction
     blob = await asyncio.to_thread(extract_strings, apk_path)
@@ -1183,14 +1399,14 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
         risk_breakdown.append({"factor": f"Hardcoded secrets ({', '.join(secrets_found.keys())})", "points": pts, "category": "secrets"})
 
     # 4. URL extraction + suspicious URL check
-    urls = sorted(set(APK_URL_RE.findall(text)))[:50]
+    urls = sorted(u for u in set(APK_URL_RE.findall(text)) if not _is_boilerplate_url(u))[:50]
     suspicious_indicators = ["bit.ly", "tinyurl", "ngrok", "free", "prize", "earn", "money"]
     suspicious_urls = [u for u in urls if any(s in u.lower() for s in suspicious_indicators)]
     if urls:
         pts = 10 + (10 if suspicious_urls else 0); score += pts
-        risk_factors.append(f"Extracted {len(urls)} network endpoint(s)" +
-                            (f", {len(suspicious_urls)} suspicious." if suspicious_urls else "."))
-        risk_breakdown.append({"factor": f"Network endpoints ({len(urls)} found{', '+str(len(suspicious_urls))+' suspicious' if suspicious_urls else ''})", "points": pts, "category": "network"})
+        risk_factors.append(f"Contains {len(urls)} web address(es) it may connect to" +
+                            (f", {len(suspicious_urls)} of them suspicious." if suspicious_urls else "."))
+        risk_breakdown.append({"factor": f"Web addresses inside the app ({len(urls)}{', '+str(len(suspicious_urls))+' suspicious' if suspicious_urls else ''})", "points": pts, "category": "network"})
 
     # 5. YARA signatures
     yara_matches: List[str] = []
@@ -1257,8 +1473,13 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
     if not risk_factors:
         risk_factors.append("No major threat patterns found in static analysis.")
 
-    if not risk_breakdown:
-        risk_breakdown.append({"factor": "Baseline (no threats detected)", "points": 15, "category": "baseline"})
+    # The starting score is listed too, so the lines add up to the total the
+    # app shows under them (unless the total was capped at 100).
+    risk_breakdown.insert(0, {
+        "factor": "Starting score for any app installed from outside the Play Store"
+        if len(risk_breakdown) else "Starting score (no threats detected)",
+        "points": 15, "category": "baseline",
+    })
 
     report = {
         "scan_mode": "server",
@@ -1280,7 +1501,11 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
         "file_info": {"md5": md5, "sha1": sha1, "sha256": sha256, "size": file_size},
         "androguard": {
             "status": androguard_status,
-            "permissions": permissions,
+            # Requested permissions, then those declared on components (an
+            # accessibility service, a device-admin receiver), so the app's
+            # list shows every permission it highlights.
+            "permissions": permissions + [c for c in component_permissions if c not in permissions],
+            "component_permissions": component_permissions,
             "dangerous_permissions": dangerous_permissions,
             "package_name": package_name,
             "certificates": certificates,
@@ -1289,7 +1514,7 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
         "yara": {"matches": yara_matches},
         "osint": {
             "virustotal":    {**vt_result},
-            "safe_browsing": {"results": gsb_results, "checked": bool(GOOGLE_SAFE_BROWSING_KEY)},
+            "safe_browsing": _safe_browsing_section(gsb_results),
             "domain_intel":  {"results": domain_intel_results, "checked": True},
         },
     }
@@ -1301,17 +1526,20 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
 async def root():
     return {
         "status": "ok", "service": "ScamShield API", "version": "3.0.0",
-        "gemini_available":    GEMINI_AVAILABLE,
+        "gemini_available":    AI_AVAILABLE,
         "virustotal":          bool(VIRUSTOTAL_API_KEY),
         "safe_browsing":       bool(GOOGLE_SAFE_BROWSING_KEY),
         "abuseipdb":           bool(ABUSEIPDB_API_KEY),
         "domain_intel":        True,  # crt.sh + RDAP — always available, no API key
         "androguard":          ANDROGUARD_AVAILABLE,
         "yara":                YARA_AVAILABLE,
+        # Which AI providers have a key; /selftest says whether each works.
+        **{f"ai_{p.name}": p.configured for p in AI_PROVIDERS},
     }
 
 @app.get("/selftest")
-async def selftest():
+@limiter.limit("6/minute")
+async def selftest(request: Request):
     """Live check of each third-party integration with a harmless known probe.
 
     GET / only says whether a key is set; this says whether the key actually
@@ -1320,10 +1548,11 @@ async def selftest():
     ever returned.
     """
     eicar_sha256 = "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
-    vt, gsb, abuse = await asyncio.gather(
+    vt, gsb, abuse, ai = await asyncio.gather(
         vt_lookup_hash(eicar_sha256),
         gsb_lookup_urls(["http://testsafebrowsing.appspot.com/s/malware.html"]),
         abuseipdb_lookup("8.8.8.8"),
+        AI_CHAIN.probe(),
     )
     g = gsb[0] if gsb else {"checked": False, "note": "no result"}
     return {
@@ -1334,8 +1563,14 @@ async def selftest():
                        "detail": "Installed." if ANDROGUARD_AVAILABLE else "androguard is not installed on the server."},
         "yara": {"ok": YARA_AVAILABLE,
                  "detail": "Installed." if YARA_AVAILABLE else "yara-python is not installed on the server."},
-        "gemini_available": {"ok": bool(GEMINI_AVAILABLE),
-                             "detail": "AI key loaded." if GEMINI_AVAILABLE else "No working Gemini key; using the built-in engine."},
+        # Kept under its old name for apps that already read it: true when
+        # any AI provider answered.
+        "gemini_available": {
+            "ok": any(v["ok"] for v in ai.values()),
+            "detail": ", ".join(f"{k[3:]}: {'ok' if v['ok'] else 'no'}" for k, v in ai.items())
+                      + f". Mode: {ai_providers.ai_mode()}.",
+        },
+        **ai,
     }
 
 @app.get("/health")
@@ -1352,69 +1587,141 @@ async def analyze_message(request: Request, body: AnalysisRequest):
             reasons=[DetectionReason(label="No Content", description="No message provided.",
                                      scoreContribution=0, iconCategory=IconCategory.safe)],
             summary="No content provided.", aiPowered=False)
-    ai = await analyze_with_groq(text) or await analyze_with_gemini(text)
-    res = ai if ai else heuristic_analyze(text)
+    res = await analyze_text(text)
     log_audit_event("text", text[:100], res.riskScore, res.classification.value)
     return res
+
+MAX_IMAGE_SIZE = 10 * 1024 * 1024
+MAX_AUDIO_SIZE = 25 * 1024 * 1024  # Groq's Whisper upload limit
+
+def _sniff_audio_extension(contents: bytes, filename: str) -> str:
+    """Whisper picks its decoder from the file extension, and phone recorders
+    often hand over odd or missing ones, so trust the bytes first."""
+    head = contents[:16]
+    if head[:4] == b"RIFF":
+        return ".wav"
+    if head[:3] == b"ID3" or head[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
+        return ".mp3"
+    if head[4:8] == b"ftyp":
+        return ".m4a"
+    if head[:4] == b"OggS":
+        return ".ogg"
+    if head[:4] == b"fLaC":
+        return ".flac"
+    if head[:4] == b"\x1a\x45\xdf\xa3":
+        return ".webm"
+    ext = os.path.splitext(filename or "")[1].lower()
+    return ext if ext in (".wav", ".mp3", ".m4a", ".ogg", ".opus", ".flac", ".webm", ".mp4") else ".m4a"
+
+_AUDIO_MIME = {
+    ".wav": "audio/wav", ".mp3": "audio/mp3", ".m4a": "audio/mp4", ".mp4": "audio/mp4",
+    ".ogg": "audio/ogg", ".opus": "audio/ogg", ".flac": "audio/flac", ".webm": "audio/webm",
+}
+
+async def transcribe_audio(contents: bytes, filename: str) -> Optional[str]:
+    """Speech-to-text for a voice note. Returns None when no transcription
+    provider is configured or every attempt failed, so the caller can say so
+    instead of scoring a recording it never heard."""
+    ext = _sniff_audio_extension(contents, filename)
+    if GROQ_AVAILABLE:
+        for model in ("whisper-large-v3-turbo", "whisper-large-v3"):
+            try:
+                async with httpx.AsyncClient(timeout=60.0) as client:
+                    resp = await client.post(
+                        "https://api.groq.com/openai/v1/audio/transcriptions",
+                        headers={"Authorization": f"Bearer {_groq_key}"},
+                        files={"file": (f"voice{ext}", contents, _AUDIO_MIME.get(ext, "audio/mp4"))},
+                        data={"model": model, "response_format": "json", "temperature": "0"},
+                    )
+                resp.raise_for_status()
+                return str(resp.json().get("text", "")).strip()
+            except Exception as e:
+                logger.warning(f"Groq {model} transcription failed: {str(e)[:120]}")
+    if gemini_client:
+        for model in GEMINI_MODELS:
+            try:
+                resp = await asyncio.to_thread(
+                    gemini_client.models.generate_content,
+                    model=model,
+                    contents=[
+                        genai_types.Part.from_bytes(data=contents, mime_type=_AUDIO_MIME.get(ext, "audio/mp4")),
+                        "Transcribe the speech in this audio verbatim. Return only the transcript. "
+                        "If there is no speech, return an empty string.",
+                    ],
+                )
+                return (resp.text or "").strip()
+            except Exception as e:
+                logger.warning(f"Gemini {model} transcription failed: {str(e)[:120]}")
+    return None
 
 @app.post("/analyze-voice", response_model=AnalysisResult)
 @limiter.limit("20/minute")
 async def analyze_voice(request: Request, file: UploadFile = File(...)):
-    contents = await file.read()
+    contents = await file.read(MAX_AUDIO_SIZE + 1)
     if not contents:
         raise HTTPException(400, "Audio file is empty.")
-    
-    audio_summary = ""
-    try:
-        import wave
-        with wave.open(io.BytesIO(contents), "rb") as wf:
-            channels = wf.getnchannels()
-            framerate = wf.getframerate()
-            nframes = wf.getnframes()
-            duration = nframes / float(framerate) if framerate > 0 else 0
-            audio_summary = f"WAV Audio file: {duration:.2f}s duration, {framerate}Hz, {channels} ch."
-    except Exception:
-        printable = "".join(chr(b) for b in contents if 32 <= b <= 126)
-        urls = [m.group() for m in URL_RE.finditer(printable)]
-        if urls:
-            audio_summary = f"Audio container analysis ({len(contents)} bytes). Embedded URLs: {' '.join(urls)}"
-        else:
-            audio_summary = f"Audio recording ({len(contents)} bytes). Analysis performed."
+    if len(contents) > MAX_AUDIO_SIZE:
+        raise HTTPException(413, f"Audio exceeds the {MAX_AUDIO_SIZE // (1024 * 1024)} MB limit.")
 
-    result = await analyze_with_groq(audio_summary) or await analyze_with_gemini(audio_summary) or heuristic_analyze(audio_summary)
+    transcript = await transcribe_audio(contents, file.filename or "")
+    if transcript is None:
+        raise HTTPException(503, "Voice transcription is not available on this server right now.")
+    if len(transcript) < 3:
+        raise HTTPException(422, "No speech was detected in this recording.")
+
+    text = transcript[:MAX_TEXT_LENGTH]
+    result = await analyze_text(text)
     log_audit_event("voice", file.filename or "voice_note.wav", result.riskScore, result.classification.value)
     return result
+
+_ocr_languages: Optional[str] = None
+
+def _ocr_image_bytes(contents: bytes) -> str:
+    """Reads the text in a screenshot with Tesseract. Blocking, so callers run
+    it in a worker thread. Raises ValueError for a file that is not an image
+    and RuntimeError when OCR itself is not installed."""
+    global _ocr_languages
+    try:
+        import PIL.Image
+        import pytesseract
+    except ImportError:
+        raise RuntimeError("Pillow/pytesseract not installed")
+    try:
+        image = PIL.Image.open(io.BytesIO(contents))
+        image.load()
+    except Exception:
+        raise ValueError("not a readable image")
+    try:
+        if _ocr_languages is None:
+            available = set(pytesseract.get_languages(config=""))
+            wanted = [l for l in ("eng", "hin") if l in available]
+            _ocr_languages = "+".join(wanted) or "eng"
+        return pytesseract.image_to_string(image.convert("RGB"), lang=_ocr_languages, timeout=40)
+    except (pytesseract.TesseractNotFoundError, RuntimeError) as e:
+        raise RuntimeError(str(e))
 
 @app.post("/analyze-image", response_model=AnalysisResult)
 @limiter.limit("20/minute")
 async def analyze_image(request: Request, file: UploadFile = File(...)):
-    contents = await file.read()
+    contents = await file.read(MAX_IMAGE_SIZE + 1)
     if not contents:
         raise HTTPException(400, "Image file is empty.")
-    
-    extracted_text = ""
-    try:
-        import PIL.Image
-        image = PIL.Image.open(io.BytesIO(contents))
-        try:
-            import pytesseract
-            extracted_text = pytesseract.image_to_string(image).strip()
-        except Exception:
-            pass
-            
-        if not extracted_text:
-            info_str = f"Image metadata: format={image.format}, mode={image.mode}, size={image.size}"
-            printable = "".join(chr(b) for b in contents if 32 <= b <= 126)
-            urls = [m.group() for m in URL_RE.finditer(printable)]
-            if urls:
-                extracted_text = f"{info_str}. Extracted URLs from image binary: {' '.join(urls)}"
-            else:
-                extracted_text = f"{info_str}. No printable text extracted from image OCR."
-    except Exception as e:
-        logger.warning(f"Image analysis error: {e}")
-        extracted_text = f"Image binary analysis ({len(contents)} bytes)."
+    if len(contents) > MAX_IMAGE_SIZE:
+        raise HTTPException(413, f"Image exceeds the {MAX_IMAGE_SIZE // (1024 * 1024)} MB limit.")
 
-    result = await analyze_with_groq(extracted_text) or await analyze_with_gemini(extracted_text) or heuristic_analyze(extracted_text)
+    try:
+        extracted = await asyncio.to_thread(_ocr_image_bytes, contents)
+    except ValueError:
+        raise HTTPException(400, "This file is not a readable image.")
+    except RuntimeError as e:
+        logger.warning(f"OCR unavailable: {str(e)[:160]}")
+        raise HTTPException(503, "Text recognition is not available on this server right now.")
+
+    text = " ".join(extracted.split())[:MAX_TEXT_LENGTH]
+    if len(text) < 3:
+        raise HTTPException(422, "No readable text was found in this image.")
+
+    result = await analyze_text(text)
     log_audit_event("image", file.filename or "screenshot.png", result.riskScore, result.classification.value)
     return result
 
@@ -1422,14 +1729,16 @@ async def analyze_image(request: Request, file: UploadFile = File(...)):
 @limiter.limit("10/minute")
 async def scan_apk(request: Request, file: UploadFile = File(...)):
     if not (file.filename or "").lower().endswith(".apk"):
-        raise HTTPException(400, "Only .apk files are accepted.")
-    contents = await file.read()
+        raise HTTPException(400, "Only Android apps (.apk files) can be scanned here.")
+    contents = await file.read(MAX_APK_SIZE + 1)
     if not contents:
-        raise HTTPException(400, "File is empty.")
+        raise HTTPException(400, "This file is empty.")
     if len(contents) > MAX_APK_SIZE:
-        raise HTTPException(413, f"File exceeds {MAX_APK_SIZE // (1024*1024)} MB limit.")
+        raise HTTPException(413, f"This file is larger than the {MAX_APK_SIZE // (1024*1024)} MB limit.")
     if not zipfile.is_zipfile(io.BytesIO(contents)):
-        raise HTTPException(400, "File is not a valid APK (not a ZIP archive).")
+        raise HTTPException(400, NOT_AN_APP)
+    if not _is_android_package(contents):
+        raise HTTPException(400, NOT_AN_APP)
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".apk")
     try:
         tmp.write(contents)
@@ -1563,7 +1872,7 @@ async def report_scam_indicator(request: Request, body: ScamReportRequest):
         category=category,
     )
 
-@app.get("/reputation/{indicator_type}/{indicator_value}", response_model=ReputationResponse)
+@app.get("/reputation/{indicator_type}/{indicator_value:path}", response_model=ReputationResponse)
 @limiter.limit("60/minute")
 async def get_indicator_reputation(request: Request, indicator_type: ScamReportType, indicator_value: str):
     """Checks whether a number/URL/domain has been community-reported as a
@@ -1700,6 +2009,137 @@ async def verdict_accuracy(request: Request, days: int = 30):
         by_classification=by_classification,
     )
 
+
+class WrongAnswerRequest(BaseModel):
+    """The user says a verdict was wrong and, after reviewing it, sends the
+    text so it can become a test case."""
+    text: str = Field(..., min_length=3, max_length=4000)
+    shown: ScamClassification
+    risk_score: int = Field(..., ge=0, le=100)
+    expected: ScamClassification
+    note: Optional[str] = Field(default=None, max_length=280)
+    source: Optional[str] = Field(default=None, max_length=20)
+
+class ClientErrorRequest(BaseModel):
+    error_type: str = Field(..., min_length=1, max_length=120)
+    message: str = Field(default="", max_length=1000)
+    stack: str = Field(default="", max_length=6000)
+    app_version: str = Field(default="", max_length=40)
+    platform: str = Field(default="", max_length=40)
+
+ERROR_ALERT_WEBHOOK = os.getenv("ERROR_ALERT_WEBHOOK", "").strip()
+
+@app.post("/feedback/wrong-answer")
+@limiter.limit("10/minute")
+async def report_wrong_answer(request: Request, body: WrongAnswerRequest):
+    """Stores a message the app got wrong, with identifiers masked, so it can
+    be reviewed and added to the test suite (see export_reports.py)."""
+    text = client_reports.redact(body.text.strip())
+    note = client_reports.redact(body.note)[:280] if body.note else None
+    try:
+        conn = sqlite3.connect(str(DB_PATH))
+        cur = conn.cursor()
+        cur.execute(
+            """INSERT INTO wrong_answer_reports
+                   (report_hash, text, shown, risk_score, expected, note, source)
+               VALUES (?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(report_hash) DO UPDATE SET
+                   expected = excluded.expected, note = excluded.note,
+                   shown = excluded.shown, risk_score = excluded.risk_score""",
+            (client_reports.report_hash(text), text, body.shown.value,
+             body.risk_score, body.expected.value, note, body.source),
+        )
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        logger.warning(f"Wrong-answer report write error: {e}")
+        raise HTTPException(500, "Failed to record the report.")
+    logger.info(f"Wrong-answer report: shown={body.shown.value} expected={body.expected.value}")
+    return {"recorded": True}
+
+async def _send_error_alert(summary: str) -> None:
+    if not ERROR_ALERT_WEBHOOK:
+        return
+    try:
+        async with httpx.AsyncClient(timeout=8) as client:
+            # "content" for Discord, "text" for Slack: both ignore the other.
+            await client.post(ERROR_ALERT_WEBHOOK, json={"content": summary, "text": summary})
+    except Exception as e:
+        logger.warning(f"Error alert webhook failed: {e}")
+
+@app.post("/client-errors")
+@limiter.limit("20/minute")
+async def report_client_error(request: Request, body: ClientErrorRequest):
+    """An unexpected error inside the app. Message text is never sent by the
+    app; whatever is here is also masked again on arrival."""
+    etype = client_reports.scrub_error_text(body.error_type, 120)
+    message = client_reports.scrub_error_text(body.message, 500)
+    stack = client_reports.scrub_error_text(body.stack, 4000)
+    fp = client_reports.error_fingerprint(etype, stack or message)
+    is_new = False
+    try:
+        conn = sqlite3.connect(str(DB_PATH))
+        cur = conn.cursor()
+        cur.execute("SELECT 1 FROM client_errors WHERE fingerprint = ?", (fp,))
+        is_new = cur.fetchone() is None
+        cur.execute(
+            """INSERT INTO client_errors
+                   (fingerprint, error_type, message, stack, app_version, platform)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(fingerprint) DO UPDATE SET
+                   occurrences = occurrences + 1,
+                   last_seen = CURRENT_TIMESTAMP,
+                   app_version = excluded.app_version""",
+            (fp, etype, message, stack, body.app_version, body.platform),
+        )
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        logger.warning(f"Client error write failed: {e}")
+        raise HTTPException(500, "Failed to record the error.")
+    if is_new:
+        # Shows in the host's logs, and in chat when ERROR_ALERT_WEBHOOK is set.
+        logger.error(f"NEW APP ERROR {fp} v{body.app_version} {body.platform}: {etype}: {message[:200]}")
+        await _send_error_alert(
+            f"ScamShield app error (new): {etype}\n{message[:300]}\n"
+            f"version {body.app_version or '?'} on {body.platform or '?'} · id {fp}"
+        )
+    return {"recorded": True, "new": is_new}
+
+@app.get("/api/wrong-answers")
+async def list_wrong_answers(request: Request, status: str = "new", limit: int = 100):
+    await verify_admin_auth(request)
+    limit = max(1, min(limit, 500))
+    conn = sqlite3.connect(str(DB_PATH))
+    cur = conn.cursor()
+    cur.execute(
+        """SELECT id, text, shown, risk_score, expected, note, source, status, created_at
+           FROM wrong_answer_reports WHERE status = ? ORDER BY id DESC LIMIT ?""",
+        (status, limit),
+    )
+    keys = ["id", "text", "shown", "risk_score", "expected", "note", "source", "status", "created_at"]
+    rows = [dict(zip(keys, r)) for r in cur.fetchall()]
+    conn.close()
+    return rows
+
+@app.get("/api/client-errors")
+async def list_client_errors(request: Request, limit: int = 50):
+    await verify_admin_auth(request)
+    limit = max(1, min(limit, 200))
+    conn = sqlite3.connect(str(DB_PATH))
+    cur = conn.cursor()
+    cur.execute(
+        """SELECT fingerprint, error_type, message, stack, app_version, platform,
+                  occurrences, first_seen, last_seen
+           FROM client_errors ORDER BY last_seen DESC LIMIT ?""",
+        (limit,),
+    )
+    keys = ["fingerprint", "error_type", "message", "stack", "app_version", "platform",
+            "occurrences", "first_seen", "last_seen"]
+    rows = [dict(zip(keys, r)) for r in cur.fetchall()]
+    conn.close()
+    return rows
+
 @app.get("/trends")
 @limiter.limit("60/minute")
 async def scam_trends(request: Request, days: int = 7):
@@ -1811,11 +2251,11 @@ async def scan_batch(request: Request, files: List[UploadFile] = File(...)):
         if not (file.filename or "").lower().endswith(".apk"):
             results.append({"filename": file.filename, "status": "skipped", "reason": "Not a .apk file"})
             continue
-        contents = await file.read()
+        contents = await file.read(MAX_APK_SIZE + 1)
         if len(contents) > MAX_APK_SIZE:
             results.append({"filename": file.filename, "status": "skipped", "reason": "File exceeds 100MB limit"})
             continue
-        if contents and zipfile.is_zipfile(io.BytesIO(contents)):
+        if contents and _is_android_package(contents):
             tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".apk")
             try:
                 tmp.write(contents)
@@ -1823,6 +2263,10 @@ async def scan_batch(request: Request, files: List[UploadFile] = File(...)):
                 report = await analyze_apk_file(tmp.name, len(contents))
                 log_audit_event("batch_apk", file.filename or "batch.apk", report["risk"]["score"], report["risk"]["level"])
                 results.append({"filename": file.filename, "status": "scanned", "report": report})
+            except Exception as e:
+                # One broken APK must not throw away the other files' results.
+                logger.error(f"/scan-batch error on {file.filename}: {e}")
+                results.append({"filename": file.filename, "status": "failed", "reason": "Could not analyse this file"})
             finally:
                 try:
                     os.unlink(tmp.name)
@@ -1846,8 +2290,8 @@ async def stats():
     return {
         "total_scans_cached":  len(_SCAN_CACHE),
         "total_audit_events":  audit_count,
-        "gemini_available":    GEMINI_AVAILABLE,
-        "yara_rules_loaded":   _yara_rules is not None,
+        "gemini_available":    AI_AVAILABLE,
+        "yara_rules_loaded":   get_yara_rules() is not None,
         "virustotal":          bool(VIRUSTOTAL_API_KEY),
         "safe_browsing":       bool(GOOGLE_SAFE_BROWSING_KEY),
         "abuseipdb":           bool(ABUSEIPDB_API_KEY),
@@ -1864,7 +2308,7 @@ async def check_email_breach(request: Request, email: str):
     if not EMAIL_REGEX.match(email):
         raise HTTPException(status_code=400, detail="Invalid email format.")
 
-    url = f"https://api.xposedornot.com/v1/breach-analytics?email={email}"
+    url = "https://api.xposedornot.com/v1/breach-analytics"
     headers = {}
     if XPOSEDORNOT_API_KEY:
         headers["x-api-key"] = XPOSEDORNOT_API_KEY
@@ -1872,7 +2316,9 @@ async def check_email_breach(request: Request, email: str):
     from datetime import datetime, timezone
     async with httpx.AsyncClient(timeout=8.0) as client:
         try:
-            response = await client.get(url, headers=headers)
+            # params= percent-encodes the address; a bare "+" in a query string
+            # means a space, so user+tag@gmail.com was looked up as "user tag@...".
+            response = await client.get(url, params={"email": email}, headers=headers)
         except httpx.TimeoutException:
             raise HTTPException(status_code=504, detail="Breach database request timed out.")
         except httpx.RequestError:

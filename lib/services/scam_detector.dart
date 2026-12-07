@@ -1,4 +1,5 @@
 // lib/services/scam_detector.dart
+import 'lookalike_domains.dart';
 import 'apk_analyzer_service.dart';
 import 'osint_service.dart';
 
@@ -164,18 +165,106 @@ class ScamDetector {
     caseSensitive: false,
   );
 
+  /// The "digital arrest" scam: a caller posing as the CBI, police or customs
+  /// says a parcel or account is tied to a crime and keeps the person on a
+  /// video call until they move money to a "safe account".
+  static final _digitalArrestRegex = RegExp(
+    r'\bdigital\s+arrest\b|\bunder\s+(digital\s+)?arrest\b',
+    caseSensitive: false,
+  );
+
+  static final _authorityRegex = RegExp(
+    r'\b(cbi|cyber\s*crime(\s+branch)?|police|customs|narcotics|enforcement\s+directorate|trai|income\s+tax|supreme\s+court|rbi)\b',
+    caseSensitive: false,
+  );
+
+  /// What the "officer" then demands.
+  static final _officialDemandRegex = RegExp(
+    r'\bsafe\s+account\b'
+    r'|\b(transfer|send|deposit)\b[^.]{0,40}\b(money|amount|funds|savings)\b'
+    r'|\bstay\s+on\s+(the\s+)?(video\s+)?call\b',
+    caseSensitive: false,
+  );
+
   /// Threats to cut a service off: the electricity / SIM / gas bill scam.
   static final _disconnectionRegex = RegExp(
     r'\b(electricity|power|light|gas|water|connection|sim|mobile number|number|service)\b[^.]{0,50}'
-    r'\b(disconnect\w*|cut\s+off|deactivat\w*|be\s+blocked|suspend\w*)\b'
+    r'\b(disconnect\w*|cut\s+off|be\s+cut|deactivat\w*|be\s+blocked|suspend\w*)\b'
     r'|\b(disconnect\w*|deactivat\w*)\b[^.]{0,40}\b(tonight|today|within)\b',
     caseSensitive: false,
   );
 
+  // ── Patterns from a corpus of realistic Indian scam messages ─────────────
+  // Identical to server/main.py; server/message_corpus.json checks both.
+  static final _earningsRegex = RegExp(
+    r'''\bearn\b.{0,40}\b(per|a|every)\s+(day|week)\b|\bearn\b.{0,40}\b(daily|weekly)\b|\b(task|registration)\s+deposit\b|\b(like|rate|rating)\b.{0,30}\b(videos?|hotels?|products?|reviews?)\b.{0,40}\bearn\b''',
+    caseSensitive: false,
+  );
+  static final _mistakeRegex = RegExp(
+    r'''\bby\s+(a\s+)?mistake\b.{0,80}\b(send|return|refund|transfer|give)\b.{0,30}\bback\b''',
+    caseSensitive: false,
+  );
+  static final _apkRegex = RegExp(r'''\.apk\b''', caseSensitive: false);
+  static final _installRegex = RegExp(
+    r'''\b(install|download)\b.{0,25}\b(app|apk)\b''',
+    caseSensitive: false,
+  );
+  static final _remoteRegex = RegExp(
+    r'''\b(anydesk|teamviewer|quicksupport|rustdesk|airdroid|alpemix|aweray)\b''',
+    caseSensitive: false,
+  );
+  static final _rewardRegex = RegExp(
+    r'''\b(claim|redeem|scratch)\b.{0,40}\b(reward|gift|prize|cashback|iphone)\b|\b(scratch|claim)\s+now\b|\byou\s+(have\s+)?won\b.{0,40}\b(iphone|gift|rs|lakh|prize)''',
+    caseSensitive: false,
+  );
+  static final _investRegex = RegExp(
+    r'''\b\d{3,4}\s*%\s*(guaranteed\s+)?(returns?|profit)\b|\bguaranteed\s+returns?\b|\bdoubl\w*\b.{0,25}\b(money|btc|bitcoin|crypto|investment|offer)\b|\b(vip|premium)\s+(stock|trading|signal|tips?)\s+(group|channel)\b|\b(send|deposit)\b.{0,30}\b(btc|bitcoin|eth|usdt)\b''',
+    caseSensitive: false,
+  );
+  static final _emergencyARegex = RegExp(
+    r'''\b(stuck|stranded)\b.{0,30}\b(abroad|airport|hospital|foreign)\b|\blost\s+my\s+(wallet|phone|passport)\b|\bin\s+(a\s+)?hospital\b''',
+    caseSensitive: false,
+  );
+  static final _emergencyBRegex = RegExp(
+    r'''\b(send|transfer|pay)\b.{0,30}\b(rs\.?|₹|upi|money|\d{3,})''',
+    caseSensitive: false,
+  );
+  static final _lockRegex = RegExp(
+    r'''\b(account|netbanking|net\s+banking|card|wallet|upi|kyc)\b.{0,40}\b(locked|blocked|suspended|deactivated|frozen|expired|pending)\b''',
+    caseSensitive: false,
+  );
+  static final _refundRegex = RegExp(
+    r'''\brefund\b.{0,60}\b(pending|approved|on\s+hold|credited)\b|\b(pending|approved)\b.{0,30}\brefund\b''',
+    caseSensitive: false,
+  );
+  static final _deliveredOtpRegex = RegExp(
+    r'\b(otp|code|password)\b.{0,60}\bis\s+\d{4,8}\b|\b\d{4,8}\s+is\s+(your|the)\b',
+    caseSensitive: false,
+  );
+  static final _doNotShareRegex = RegExp(
+    r"\b(do\s+not|never|don'?t)\s+share\b",
+    caseSensitive: false,
+  );
+  static const _investmentKeywords = [
+    'guaranteed returns',
+    'double your money',
+    'crypto investment',
+    'forex trading',
+    'binary options',
+    '1000% profit',
+    'passive income',
+    'work from home earn',
+    'mlm',
+    'pyramid',
+    'referral bonus',
+    'get rich',
+    'financial freedom',
+  ];
+
   /// Money demanded up front to release a prize, loan, parcel or job.
   static final _advanceFeeRegex = RegExp(
     r'\b(processing|registration|clearance|release|delivery|activation|verification|customs)\s+(fee|fees|charge|charges)\b'
-    r'|\b(pay|deposit|transfer|send)\b[^.]{0,30}\b(fee|charges?|tax)\b[^.]{0,30}\b(to\s+)?(claim|release|receive|activate|unlock)\b',
+    r'|\b(pay|deposit|transfer|send)\b[^.]{0,30}\b(fee|charges?|tax|gst)\b[^.]{0,30}\b(to\s+)?(claim|release|receive|activate|unlock)\b',
     caseSensitive: false,
   );
 
@@ -296,6 +385,53 @@ class ScamDetector {
       );
     }
 
+    // Web addresses that copy a trusted name (micrisoft.com, paypa1-secure.com).
+    // Found with or without http://, which SMS phishing usually leaves off.
+    for (final hit in LookalikeDomains.find(text).take(2)) {
+      final (label, why, pts) = hit.describe();
+      score += pts;
+      reasons.add(
+        DetectionReason(
+          label: label,
+          description: why,
+          scoreContribution: pts,
+          iconCategory: IconCategory.link,
+        ),
+      );
+    }
+
+    // Posing as the police, CBI or customs, then demanding money or a video
+    // call. The "digital arrest" scam.
+    if (_digitalArrestRegex.hasMatch(text)) {
+      const pts = 50;
+      score += pts;
+      reasons.add(
+        const DetectionReason(
+          label: '"Digital arrest" threat',
+          description:
+              'No police, CBI or court arrests anyone over a call or video '
+              'call. This is a well-known scam. Hang up and do not send money.',
+          scoreContribution: pts,
+          iconCategory: IconCategory.urgency,
+        ),
+      );
+    } else if (_authorityRegex.hasMatch(text) &&
+        _officialDemandRegex.hasMatch(text)) {
+      const pts = 40;
+      score += pts;
+      reasons.add(
+        const DetectionReason(
+          label: 'An "official" demanding money',
+          description:
+              'It names an authority (police, CBI, customs, a court) and asks '
+              'you to move money or stay on a call. Real officials do not do '
+              'this.',
+          scoreContribution: pts,
+          iconCategory: IconCategory.manipulation,
+        ),
+      );
+    }
+
     // ── 5. OTP request pattern ───────────────────────────────────────────
     if (asksForOtp(text)) {
       const pts = 30;
@@ -355,6 +491,120 @@ class ScamDetector {
       );
     }
 
+    // ── 5d. Patterns from real-world Indian scam messages ────────────────
+    final investHits = _hits(_investmentKeywords, lower);
+    if (investHits.isNotEmpty) {
+      final pts = (investHits.length * 15).clamp(0, 30);
+      score += pts;
+      reasons.add(
+        DetectionReason(
+          label: 'Investment / Job Fraud',
+          description:
+              'Investment scam language: ${investHits.take(3).map((k) => '"$k"').join(', ')}. Promises of easy money are a hallmark of fraud.',
+          scoreContribution: pts,
+          iconCategory: IconCategory.financial,
+        ),
+      );
+    }
+    final extra = <(bool, int, String, String, IconCategory, String?)>[
+      (
+        _earningsRegex.hasMatch(text),
+        35,
+        'Too-good-to-be-true earnings',
+        'Promises large daily or weekly pay for simple tasks, or asks for a deposit to start. This is the common "task / part-time job" scam.',
+        IconCategory.financial,
+        null,
+      ),
+      (
+        _mistakeRegex.hasMatch(text),
+        45,
+        '"Sent by mistake" request',
+        'Someone says they sent you money by mistake and asks for it back. Check your own bank statement first: the "credit" is often fake.',
+        IconCategory.manipulation,
+        null,
+      ),
+      (
+        _apkRegex.hasMatch(text),
+        40,
+        'Asks you to install an app file',
+        'A link to an .apk file installs software from outside the Play Store. Banks and government offices never ask for this.',
+        IconCategory.link,
+        null,
+      ),
+      (
+        _installRegex.hasMatch(text),
+        30,
+        'Asks you to install an app',
+        'Messages that push you to install an app to fix a bill, fine or account are a common way to plant spyware.',
+        IconCategory.suspicious,
+        'link_or_reasons',
+      ),
+      (
+        _remoteRegex.hasMatch(text),
+        45,
+        'Remote-access app',
+        'Asks you to install a screen-sharing app. This lets a stranger see your screen and OTPs and move your money.',
+        IconCategory.manipulation,
+        null,
+      ),
+      (
+        _rewardRegex.hasMatch(text),
+        30,
+        'Reward to claim',
+        'Pushes you to claim a reward or gift through a link. Real rewards do not need a link from an unknown message.',
+        IconCategory.suspicious,
+        'link',
+      ),
+      (
+        _investRegex.hasMatch(text),
+        40,
+        'Investment that promises profit',
+        'Guaranteed or doubled returns do not exist. This is the pattern of crypto and stock-tip fraud.',
+        IconCategory.financial,
+        null,
+      ),
+      (
+        _lockRegex.hasMatch(text),
+        25,
+        'Account "problem" with a link',
+        'Says your account or KYC has a problem and sends you to a link. Banks do not fix accounts through links in messages.',
+        IconCategory.urgency,
+        'link',
+      ),
+      (
+        _refundRegex.hasMatch(text),
+        25,
+        'Refund with a link',
+        'A refund you did not ask for, to be claimed through a link or by entering bank details.',
+        IconCategory.financial,
+        'link',
+      ),
+      (
+        _emergencyARegex.hasMatch(text) && _emergencyBRegex.hasMatch(text),
+        40,
+        'Urgent money request from "family"',
+        'A relative or friend in trouble who needs money sent right now, on an unfamiliar number or UPI id. Call them on their usual number before sending anything.',
+        IconCategory.manipulation,
+        null,
+      ),
+    ];
+    for (final (hit, pts, label, desc, icon, needs) in extra) {
+      if (!hit) continue;
+      if (needs == 'link' && !hasLink) continue;
+      if (needs == 'link_or_reasons' && !(hasLink || reasons.isNotEmpty)) {
+        continue;
+      }
+      score += pts;
+      reasons.add(
+        DetectionReason(
+          label: label,
+          description: desc,
+          scoreContribution: pts,
+          iconCategory: icon,
+        ),
+      );
+    }
+
     // ── 6. Manipulation keywords ─────────────────────────────────────────
     final manipHits = _hits(_manipulationKeywords, lower);
     if (manipHits.isNotEmpty) {
@@ -402,6 +652,16 @@ class ScamDetector {
           iconCategory: IconCategory.suspicious,
         ),
       );
+    }
+
+    // A genuine OTP message: the code is delivered, the usual "do not share"
+    // warning is there, nothing asks for it and there is no link. Words such
+    // as "transaction" must not push it into "suspicious".
+    if (_deliveredOtpRegex.hasMatch(text) &&
+        _doNotShareRegex.hasMatch(text) &&
+        !asksForOtp(text) &&
+        !hasLink) {
+      score = score > 20 ? 20 : score;
     }
 
     // ── Clamp score ────────────────────────────────────────────────────────

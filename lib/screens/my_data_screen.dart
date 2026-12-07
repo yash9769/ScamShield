@@ -140,7 +140,7 @@ class _MyDataScreenState extends State<MyDataScreen> {
                     const Text(
                       'Could not reach the server just now to fetch what it holds for this '
                       'section — try exporting again while online for the full picture.',
-                      style: TextStyle(color: AppColors.warning, fontSize: 11),
+                      style: TextStyle(color: AppColors.warning, fontSize: 13),
                     ),
                   ],
                   const SizedBox(height: 24),
@@ -168,7 +168,7 @@ class _MyDataScreenState extends State<MyDataScreen> {
                             'passwords/PINs to an unencrypted file.',
                             style: TextStyle(
                               color: AppColors.textSecondary,
-                              fontSize: 11.5,
+                              fontSize: 13,
                               height: 1.4,
                             ),
                           ),
@@ -194,17 +194,17 @@ class _MyDataScreenState extends State<MyDataScreen> {
                               height: 16,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Colors.black,
+                                color: AppColors.onPrimary,
                               ),
                             )
                           : const Icon(
                               Icons.download_outlined,
-                              color: Colors.black,
+                              color: AppColors.onPrimary,
                             ),
                       label: const Text(
                         'Export My Data (JSON)',
                         style: TextStyle(
-                          color: Colors.black,
+                          color: AppColors.onPrimary,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -216,7 +216,7 @@ class _MyDataScreenState extends State<MyDataScreen> {
                       _statusMessage!,
                       style: const TextStyle(
                         color: AppColors.textSecondary,
-                        fontSize: 12,
+                        fontSize: 13,
                       ),
                     ),
                   ],

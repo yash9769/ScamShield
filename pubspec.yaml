@@ -71,6 +71,9 @@ dependencies:
   # above only hashes; this is the symmetric encryption Flutter has no
   # built-in equivalent for. Pure Dart with no platform setup required.
   cryptography: ^2.9.0
+  local_auth: ^3.0.2
+  share_plus: ^12.0.2
+  flutter_tts: ^4.2.5
 
 dev_dependencies:
   flutter_test:
@@ -84,6 +87,8 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.3
   sqflite_common_ffi: ^2.3.4+2
+  plugin_platform_interface: ^2.1.8
+  local_auth_platform_interface: ^1.1.0
 
 flutter_launcher_icons:
   android: true
@@ -103,31 +108,40 @@ flutter:
   uses-material-design: true
 
   # To add assets to your application, add an assets section, like this:
-  # (The Inter .ttf files are listed here as well as under `fonts:` below so
-  # ReportGeneratorService can load their raw bytes via rootBundle for PDF
-  # embedding, not just use them as a UI font family.)
+  # (The IBM Plex Sans .ttf files are listed here as well as under `fonts:`
+  # below so ReportGeneratorService can load their raw bytes via rootBundle for
+  # PDF embedding, not just use them as a UI font family.)
   assets:
     - assets/icon.png
-    - assets/fonts/Inter-Regular.ttf
-    - assets/fonts/Inter-Medium.ttf
-    - assets/fonts/Inter-SemiBold.ttf
-    - assets/fonts/Inter-Bold.ttf
+    - assets/fonts/IBMPlexSans-Regular.ttf
+    - assets/fonts/IBMPlexSans-Medium.ttf
+    - assets/fonts/IBMPlexSans-SemiBold.ttf
+    - assets/fonts/IBMPlexSans-Bold.ttf
   #   - images/a_dot_ham.jpeg
 
-  # Inter is the app-wide UI typeface. It is the closest openly-licensed
-  # (SIL OFL) equivalent to Apple's San Francisco — SF Pro itself cannot be
-  # shipped in an Android app, since Apple licenses it only for developing on
-  # Apple platforms. See assets/fonts/OFL.txt.
+  # IBM Plex Sans is the app-wide UI typeface, with IBM Plex Sans Devanagari as
+  # its fallback so Hindi and Marathi are set in the same family. Both are SIL
+  # OFL 1.1 (assets/fonts/OFL.txt); the .ttf files are converted unchanged
+  # from the WOFF files in IBM's @ibm/plex-sans 2.0.0 and
+  # @ibm/plex-sans-devanagari 1.1.0 packages.
   fonts:
-    - family: Inter
+    - family: IBM Plex Sans
       fonts:
-        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/IBMPlexSans-Regular.ttf
           weight: 400
-        - asset: assets/fonts/Inter-Medium.ttf
+        - asset: assets/fonts/IBMPlexSans-Medium.ttf
           weight: 500
-        - asset: assets/fonts/Inter-SemiBold.ttf
+        - asset: assets/fonts/IBMPlexSans-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/Inter-Bold.ttf
+        - asset: assets/fonts/IBMPlexSans-Bold.ttf
+          weight: 700
+    - family: IBM Plex Sans Devanagari
+      fonts:
+        - asset: assets/fonts/IBMPlexSansDevanagari-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/IBMPlexSansDevanagari-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSansDevanagari-Bold.ttf
           weight: 700
 
   # An image asset can refer to one or more resolution-specific "variants", see

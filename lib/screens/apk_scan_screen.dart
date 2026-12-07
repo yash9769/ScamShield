@@ -2,20 +2,41 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:open_filex/open_filex.dart';
+import '../services/apk_analyzer_service.dart' show ApkScanException;
+import '../services/apk_report_text.dart';
 import '../services/scanner_service.dart';
 import '../services/report_generator_service.dart';
 import '../data/repositories/scan_repository.dart';
 import '../data/models/scan_record.dart';
 import '../theme.dart';
+import '../widgets/ui_kit.dart';
 
 class ApkScanScreen extends StatefulWidget {
-  const ApkScanScreen({super.key});
+  const ApkScanScreen({
+    super.key,
+    this.initialReport,
+    this.initialFileName,
+    this.pickOnOpen = false,
+  });
+
+  /// Opens the file picker as soon as the screen shows, for entry points
+  /// whose button already said "choose an app file".
+  final bool pickOnOpen;
+
+  /// Opens the screen on a finished report. Tests use it to draw a real
+  /// server report: a widget test's fake clock stalls the file upload.
+  @visibleForTesting
+  final Map<String, dynamic>? initialReport;
+  @visibleForTesting
+  final String? initialFileName;
 
   @override
   State<ApkScanScreen> createState() => _ApkScanScreenState();
 }
 
 class _ApkScanScreenState extends State<ApkScanScreen> {
+  bool _techOpen = false;
+
   final ScannerService _scannerService = ScannerService();
   bool _isScanning = false;
   String? _fileName;
@@ -24,11 +45,23 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
   int _scanId = 0; // stale-result guard
 
   static const List<String> _scanStages = [
-    'Uploading & validating APK binary',
-    'Running static analysis (Androguard + YARA)',
-    'Synthesizing threat intelligence report',
+    'Reading the app file',
+    'Checking what it can do and its code (Androguard, YARA)',
+    'Looking it up against known malware',
   ];
   int _currentStageIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _report = widget.initialReport;
+    _fileName = widget.initialFileName;
+    if (widget.pickOnOpen && _report == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pickAndScanApk();
+      });
+    }
+  }
 
   Future<void> _pickAndScanApk() async {
     try {
@@ -90,9 +123,12 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
         }
       }
     } catch (e) {
+      debugPrint('APK scan failed: $e');
       if (mounted) {
         setState(() {
-          _error = 'Scan failed: $e';
+          _error = e is ApkScanException
+              ? e.message
+              : 'The scan could not finish. Check the file and try again.';
           _isScanning = false;
         });
       }
@@ -124,7 +160,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
               ),
               SizedBox(width: 16),
               Text(
-                'Static Analysis Pipeline',
+                'Checking the app',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 17,
@@ -173,7 +209,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
                       _scanStages[index],
                       style: TextStyle(
                         color: isCompleted
-                            ? Colors.white
+                            ? AppColors.textPrimary
                             : (isCurrent
                                   ? AppColors.primary
                                   : AppColors.textSecondary),
@@ -214,7 +250,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
             ),
             const SizedBox(width: 10),
             const Text(
-              'APK Security Scanner',
+              'Check an app',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
             ),
           ],
@@ -263,7 +299,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
                   border: Border.all(color: AppColors.danger),
                 ),
                 child: Text(
-                  'Error: $_error',
+                  _error!,
                   style: const TextStyle(
                     color: AppColors.danger,
                     fontWeight: FontWeight.bold,
@@ -289,30 +325,30 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
       ),
       child: Column(
         children: [
-          const Icon(
-            Icons.cloud_upload_outlined,
-            color: AppColors.primary,
-            size: 44,
-          ),
+          const Icon(Icons.android_rounded, color: AppColors.primary, size: 44),
           const SizedBox(height: 12),
           const Text(
-            'Select Android APK Binary',
+            'Check an app before you install it',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 6),
           const Text(
-            'Extract permissions, secrets, YARA signatures & OSINT metrics',
+            'Pick the .apk file. ScamShield shows what it could do on your '
+            'phone and whether it matches known malware.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
           ),
           const SizedBox(height: 16),
           ElevatedButton.icon(
             onPressed: _isScanning ? null : _pickAndScanApk,
-            icon: const Icon(Icons.file_open_outlined, color: Colors.black),
+            icon: const Icon(
+              Icons.file_open_outlined,
+              color: AppColors.onPrimary,
+            ),
             label: Text(
-              _fileName != null ? 'Select different APK' : 'Choose APK file',
+              _fileName != null ? 'Check another app' : 'Choose an app file',
               style: const TextStyle(
-                color: Colors.black,
+                color: AppColors.onPrimary,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -359,9 +395,9 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'SCANNED FILE',
+                  'Scanned file',
                   style: TextStyle(
-                    fontSize: 9,
+                    fontSize: 13,
                     fontWeight: FontWeight.bold,
                     color: AppColors.textSecondary,
                     letterSpacing: 0,
@@ -400,837 +436,526 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // REPORT VIEW — renders all 9 sections from the actual backend response
+  // REPORT VIEW
+  //
+  // Read top to bottom like an answer: the verdict, why, what the app could do
+  // to you, which checks ran, then the technical record folded away for the
+  // few people who want hashes and certificates.
   // ═══════════════════════════════════════════════════════════════════════════
   Widget _buildReportView(Map<String, dynamic> report) {
     final risk = report['risk'] as Map<String, dynamic>? ?? {};
     final level = risk['level'] as String? ?? 'UNKNOWN';
-    final score = risk['score'] as int? ?? 0;
-    final riskDetails =
-        (risk['details'] as List<dynamic>?)
-            ?.map((e) => e.toString())
-            .toList() ??
-        [];
-    final riskBreakdown =
+    final score = (risk['score'] as num?)?.toInt() ?? 0;
+    final breakdown =
         (risk['breakdown'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ??
         [];
-
     final androguard = report['androguard'] as Map<String, dynamic>? ?? {};
     final permissions =
         (androguard['permissions'] as List<dynamic>?)
-            ?.map((e) => e.toString())
+            ?.map((e) => '$e')
             .toList() ??
         [];
-    final dangerousPermissions =
-        (androguard['dangerous_permissions'] as List<dynamic>?)
-            ?.map((e) => e.toString())
-            .toSet() ??
-        {};
-    final packageName = androguard['package_name'] as String? ?? 'Unknown';
-    final androguardStatus = androguard['status'] as String? ?? 'unavailable';
+    final risky = ApkReportText.riskyPermissions(report);
     final certificates = (androguard['certificates'] as List<dynamic>?) ?? [];
 
     final secrets = report['secrets'] as Map<String, dynamic>? ?? {};
-    final secretsFindings = secrets['findings'] as Map<String, dynamic>? ?? {};
-    final urls =
-        (secrets['urls'] as List<dynamic>?)
-            ?.map((e) => e.toString())
-            .toList() ??
-        [];
-    final suspiciousUrls =
-        (secrets['suspicious_urls'] as List<dynamic>?)
-            ?.map((e) => e.toString())
-            .toList() ??
-        [];
-
-    final yara = report['yara'] as Map<String, dynamic>? ?? {};
-    final yaraMatches =
-        (yara['matches'] as List<dynamic>?)
-            ?.map((e) => e.toString())
-            .toList() ??
-        [];
-
-    final osint = report['osint'] as Map<String, dynamic>? ?? {};
-    final vt = osint['virustotal'] as Map<String, dynamic>? ?? {};
-    final sb = osint['safe_browsing'] as Map<String, dynamic>? ?? {};
-    final sbResults =
-        (sb['results'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ?? [];
-
-    final fileInfo = report['file_info'] as Map<String, dynamic>? ?? {};
-    final scanMode = report['scan_mode'] as String? ?? 'local';
-
-    Color levelColor = AppColors.success;
-    if (level == 'HIGH' || level == 'CRITICAL') {
-      levelColor = AppColors.danger;
-    } else if (level == 'MEDIUM') {
-      levelColor = AppColors.warning;
-    }
+    final tone = _toneFor(level);
+    final reasons = ApkReportText.reasons(report);
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // ── 1. SECURITY VERDICT ────────────────────────────────────────────
-        _buildVerdictCard(level, score, levelColor, riskDetails, scanMode),
-        const SizedBox(height: 20),
+        _buildVerdictCard(score, level, report['scan_mode'] as String?, tone),
+        const SizedBox(height: AppSpacing.xl),
 
-        // ── 2. SECURITY FINDINGS ──────────────────────────────────────────
-        if (riskDetails.isNotEmpty) ...[
-          _buildSectionHeader('SECURITY FINDINGS', Icons.security),
-          const SizedBox(height: 8),
-          ...riskDetails.map(
-            (finding) => _buildFindingCard(finding, levelColor),
-          ),
-          const SizedBox(height: 20),
-        ],
-
-        // ── 3. VIRUSTOTAL ─────────────────────────────────────────────────
-        _buildSectionHeader('VIRUSTOTAL', Icons.biotech),
-        const SizedBox(height: 8),
-        _buildVirusTotalCard(vt),
-        const SizedBox(height: 20),
-
-        // ── 4. GOOGLE SAFE BROWSING ───────────────────────────────────────
-        _buildSectionHeader('GOOGLE SAFE BROWSING', Icons.shield_outlined),
-        const SizedBox(height: 8),
-        _buildSafeBrowsingCard(sb, sbResults),
-        const SizedBox(height: 20),
-
-        // ── 5. Yara signatures ────────────────────────────────────────────
-        _buildSectionHeader('Yara signatures', Icons.pest_control),
-        const SizedBox(height: 8),
-        _buildYaraCard(yaraMatches),
-        const SizedBox(height: 20),
-
-        // ── 6. Android analysis ───────────────────────────────────────────
-        _buildSectionHeader('Android analysis', Icons.android),
-        const SizedBox(height: 8),
-        _buildAndroidCard(
-          packageName,
-          androguardStatus,
-          permissions,
-          dangerousPermissions,
-          certificates,
+        AppSection(
+          label: 'Why we say this',
+          child: _buildReasons(reasons, tone),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppSpacing.xl),
 
-        // ── 7. Secrets & suspicious strings ──────────────────────────────
-        if (secretsFindings.isNotEmpty || suspiciousUrls.isNotEmpty) ...[
-          _buildSectionHeader('Secrets & suspicious strings', Icons.vpn_key),
-          const SizedBox(height: 8),
-          _buildSecretsCard(secretsFindings, suspiciousUrls, urls),
-          const SizedBox(height: 20),
-        ],
+        AppSection(
+          label: 'What this app could do on your phone',
+          child: _buildCapabilities(report),
+        ),
+        const SizedBox(height: AppSpacing.xl),
 
-        // ── 8. File hashes & metadata ─────────────────────────────────────
-        _buildSectionHeader('File hashes & metadata', Icons.fingerprint),
-        const SizedBox(height: 8),
-        _buildInfoCard([
-          _buildHashRow('MD5', fileInfo['md5']?.toString() ?? 'N/A'),
-          _buildHashRow('SHA-1', fileInfo['sha1']?.toString() ?? 'N/A'),
-          _buildHashRow('SHA-256', fileInfo['sha256']?.toString() ?? 'N/A'),
-          _buildInfoRow(
-            'Size',
-            '${((fileInfo['size'] as num? ?? 0) / 1024 / 1024).toStringAsFixed(2)} MB',
+        AppSection(
+          label: 'Safety checks',
+          child: AppListGroup(
+            children: [
+              for (final c in ApkReportText.checks(report)) _CheckRow(c),
+            ],
           ),
-        ]),
-        const SizedBox(height: 20),
+        ),
+        const SizedBox(height: AppSpacing.xl),
 
-        // ── 9. RISK SCORE BREAKDOWN ───────────────────────────────────────
-        if (riskBreakdown.isNotEmpty) ...[
-          _buildSectionHeader('RISK SCORE BREAKDOWN', Icons.bar_chart),
-          const SizedBox(height: 8),
-          _buildBreakdownCard(riskBreakdown, score),
-          const SizedBox(height: 20),
-        ],
+        _buildTechnicalDetails(
+          report: report,
+          secrets: secrets,
+          androguard: androguard,
+          permissions: permissions,
+          risky: risky.toSet(),
+          certificates: certificates,
+          breakdown: breakdown,
+          score: score,
+        ),
+        const SizedBox(height: AppSpacing.lg),
 
-        // ── Export PDF ────────────────────────────────────────────────────
         SizedBox(
           width: double.infinity,
           height: 48,
-          child: ElevatedButton.icon(
-            onPressed: () async {
-              try {
-                final pdfPath = await ReportGeneratorService.generatePdf(
-                  report,
-                  fileName: _fileName ?? 'scan.apk',
-                );
-                await OpenFilex.open(pdfPath);
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text('Export failed: $e')));
-                }
-              }
-            },
-            icon: const Icon(Icons.picture_as_pdf, color: Colors.black),
-            label: const Text(
-              'EXPORT SECURITY AUDIT PDF',
-              style: TextStyle(
-                color: Colors.black,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+          child: OutlinedButton.icon(
+            onPressed: () => _exportPdf(report),
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            label: const Text('Save report as PDF'),
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: AppSpacing.xxl),
       ],
     );
   }
 
-  // ── Section Builders ───────────────────────────────────────────────────────
+  Future<void> _exportPdf(Map<String, dynamic> report) async {
+    try {
+      final pdfPath = await ReportGeneratorService.generatePdf(
+        report,
+        fileName: _fileName ?? 'scan.apk',
+      );
+      final opened = await OpenFilex.open(pdfPath);
+      if (opened.type != ResultType.done && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'No app on this phone can open PDFs. The file was '
+              'saved to $pdfPath',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not save the PDF: $e')));
+      }
+    }
+  }
+
+  Color _toneFor(String level) => level == 'CRITICAL' || level == 'HIGH'
+      ? AppColors.danger
+      : level == 'MEDIUM'
+      ? AppColors.warning
+      : AppColors.success;
+
+  // ── Verdict ────────────────────────────────────────────────────────────────
 
   Widget _buildVerdictCard(
-    String level,
     int score,
-    Color levelColor,
-    List<String> riskDetails,
-    String scanMode,
+    String level,
+    String? scanMode,
+    Color tone,
   ) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: levelColor.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: levelColor, width: 2),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    // The same verdict panel as a message check, so an app and a message
+    // read the same way.
+    final text = ApkReportText.verdict(level);
+    final (classification, headline, advice) = (
+      text.classification,
+      text.headline,
+      text.advice,
+    );
+    final checkedBy = scanMode == 'server'
+        ? "Checked by ScamShield's server"
+        : 'Checked on this phone';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        VerdictPanel(classification, headline: headline, advice: advice),
+        const SizedBox(height: AppSpacing.md),
+        AppCard(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
                 children: [
                   Text(
-                    'RISK LEVEL: $level',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: levelColor,
-                    ),
+                    '$score',
+                    style: AppText.display.copyWith(color: tone, fontSize: 32),
                   ),
-                  const SizedBox(height: 4),
+                  Text(' out of 100', style: AppText.secondary),
+                  const Spacer(),
                   Text(
-                    'Score: $score / 100',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      color: AppColors.textPrimary,
-                    ),
+                    '${level[0]}${level.substring(1).toLowerCase()} risk',
+                    style: AppText.subheading.copyWith(color: tone),
                   ),
                 ],
               ),
-              Icon(
-                level == 'LOW'
-                    ? Icons.verified_user
-                    : level == 'MEDIUM'
-                    ? Icons.warning_amber_rounded
-                    : Icons.dangerous_outlined,
-                color: levelColor,
-                size: 48,
+              const SizedBox(height: AppSpacing.sm),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: (score / 100).clamp(0.0, 1.0),
+                  minHeight: 10,
+                  color: tone,
+                  backgroundColor: tone.withValues(alpha: 0.15),
+                ),
               ),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Low', style: AppText.caption),
+                  Text('Medium', style: AppText.caption),
+                  Text('High', style: AppText.caption),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(checkedBy, style: AppText.caption),
             ],
           ),
-          if (riskDetails.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            const Divider(color: Colors.white24),
-            const SizedBox(height: 8),
-            const Text(
-              'Why this score?',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-                color: AppColors.textSecondary,
+        ),
+      ],
+    );
+  }
+
+  // ── Why ────────────────────────────────────────────────────────────────────
+
+  Widget _buildReasons(List<String> reasons, Color tone) {
+    if (reasons.isEmpty) {
+      return AppCard(
+        child: Row(
+          children: [
+            const Icon(Icons.check_circle, color: AppColors.success),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Text(
+                'Nothing worrying was found in this app.',
+                style: AppText.body,
               ),
             ),
-            const SizedBox(height: 6),
-            ...riskDetails
-                .take(3)
-                .map(
-                  (d) => Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Row(
+          ],
+        ),
+      );
+    }
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < reasons.length; i++) ...[
+            if (i > 0) const SizedBox(height: AppSpacing.md),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  margin: const EdgeInsets.only(top: 7),
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: tone,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(child: Text(reasons[i], style: AppText.body)),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ── What it could do ───────────────────────────────────────────────────────
+
+  Widget _buildCapabilities(Map<String, dynamic> report) {
+    final caps = ApkReportText.capabilities(report);
+    if (caps.isEmpty) {
+      return AppCard(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.check_circle, color: AppColors.success),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Text(
+                ApkReportText.noCapabilitiesLine(report),
+                style: AppText.body,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return AppListGroup(
+      children: [
+        for (final c in caps)
+          _CapabilityRow(
+            title: c.title,
+            detail: c.detail,
+            color: c.severe ? AppColors.danger : AppColors.warning,
+          ),
+      ],
+    );
+  }
+
+  // ── Technical details (folded) ─────────────────────────────────────────────
+
+  Widget _buildTechnicalDetails({
+    required Map<String, dynamic> report,
+    required Map<String, dynamic> secrets,
+    required Map<String, dynamic> androguard,
+    required List<String> permissions,
+    required Set<String> risky,
+    required List<dynamic> certificates,
+    required List<Map<String, dynamic>> breakdown,
+    required int score,
+  }) {
+    final fileInfo = report['file_info'] as Map<String, dynamic>? ?? {};
+    final findings = secrets['findings'] as Map<String, dynamic>? ?? {};
+    final urls =
+        (secrets['urls'] as List<dynamic>?)?.map((e) => '$e').toList() ?? [];
+    final suspicious =
+        (secrets['suspicious_urls'] as List<dynamic>?)
+            ?.map((e) => '$e')
+            .toList() ??
+        [];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.surfaceLight),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            onTap: () => setState(() => _techOpen = !_techOpen),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.code_rounded,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          '• ',
-                          style: TextStyle(color: AppColors.textSecondary),
-                        ),
-                        Expanded(
-                          child: Text(
-                            d,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
+                        Text('Technical details', style: AppText.subheading),
+                        Text(
+                          'File fingerprints, permissions, score workings',
+                          style: AppText.secondary,
                         ),
                       ],
                     ),
                   ),
-                ),
-          ],
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.white12,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              scanMode == 'server'
-                  ? '🛡 Full Server Analysis'
-                  : '📱 On-Device Analysis',
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFindingCard(String finding, Color levelColor) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border(left: BorderSide(color: levelColor, width: 3)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.warning_amber_rounded, color: levelColor, size: 18),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              finding,
-              style: const TextStyle(fontSize: 13, height: 1.4),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildVirusTotalCard(Map<String, dynamic> vt) {
-    final checked = vt['checked'] as bool? ?? false;
-    final malicious = vt['malicious'] as int? ?? 0;
-    final suspicious = vt['suspicious'] as int? ?? 0;
-    final note = vt['note'] as String? ?? 'No data available.';
-
-    Color statusColor = AppColors.success;
-    String statusText = 'No Detections';
-    IconData statusIcon = Icons.check_circle_outline;
-
-    if (!checked) {
-      statusColor = AppColors.textSecondary;
-      statusText = 'Cloud Check Not Run';
-      statusIcon = Icons.cloud_off_outlined;
-    } else if (malicious > 0) {
-      statusColor = AppColors.danger;
-      statusText = 'MALICIOUS DETECTED';
-      statusIcon = Icons.dangerous_outlined;
-    } else if (suspicious > 0) {
-      statusColor = AppColors.warning;
-      statusText = 'Suspicious';
-      statusIcon = Icons.warning_amber_rounded;
-    }
-
-    return _buildInfoCard([
-      Row(
-        children: [
-          Icon(statusIcon, color: statusColor, size: 20),
-          const SizedBox(width: 8),
-          Text(
-            statusText,
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: statusColor,
-              fontSize: 14,
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 8),
-      if (checked) ...[
-        _buildInfoRow('Malicious', '$malicious engine(s)'),
-        _buildInfoRow('Suspicious', '$suspicious engine(s)'),
-      ],
-      _buildInfoRow('Status', note),
-    ]);
-  }
-
-  Widget _buildSafeBrowsingCard(
-    Map<String, dynamic> sb,
-    List<Map<String, dynamic>> results,
-  ) {
-    final checked = sb['checked'] as bool? ?? false;
-
-    if (!checked) {
-      final note = sb['note'] as String?;
-      final urlsFound = sb['urls_found'] as int? ?? results.length;
-      return _buildInfoCard([
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(
-              Icons.cloud_off_outlined,
-              color: AppColors.textSecondary,
-              size: 18,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                note ??
-                    (urlsFound == 0
-                        ? 'No URLs were extracted from this APK, so there was nothing to check.'
-                        : '$urlsFound URL(s) extracted. Reconnect to the ScamShield backend to screen them live.'),
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 13,
-                  height: 1.4,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ]);
-    }
-
-    final flagged = results.where((r) => r['malicious'] == true).toList();
-
-    return _buildInfoCard([
-      Row(
-        children: [
-          Icon(
-            flagged.isNotEmpty
-                ? Icons.dangerous_outlined
-                : Icons.check_circle_outline,
-            color: flagged.isNotEmpty ? AppColors.danger : AppColors.success,
-            size: 20,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            flagged.isNotEmpty
-                ? '${flagged.length} URL(s) flagged as dangerous'
-                : 'All ${results.length} checked URL(s) clean',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: flagged.isNotEmpty ? AppColors.danger : AppColors.success,
-              fontSize: 14,
-            ),
-          ),
-        ],
-      ),
-      if (flagged.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        const Text(
-          'Flagged URLs:',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 12,
-            color: AppColors.danger,
-          ),
-        ),
-        const SizedBox(height: 4),
-        ...flagged
-            .take(5)
-            .map(
-              (r) => Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: SelectableText(
-                  r['url']?.toString() ?? '',
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: AppColors.danger,
-                    fontFamily: 'monospace',
-                  ),
-                ),
-              ),
-            ),
-      ],
-      if (results.isEmpty)
-        const Text(
-          'No URLs found in APK to check.',
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
-        ),
-    ]);
-  }
-
-  Widget _buildYaraCard(List<String> matches) {
-    if (matches.isEmpty) {
-      return _buildInfoCard([
-        const Row(
-          children: [
-            Icon(
-              Icons.check_circle_outline,
-              color: AppColors.success,
-              size: 18,
-            ),
-            SizedBox(width: 8),
-            Text(
-              'No configured YARA signatures matched.',
-              style: TextStyle(color: AppColors.success, fontSize: 13),
-            ),
-          ],
-        ),
-      ]);
-    }
-
-    return _buildInfoCard([
-      Row(
-        children: [
-          const Icon(
-            Icons.dangerous_outlined,
-            color: AppColors.danger,
-            size: 18,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '${matches.length} rule(s) matched — HIGH RISK',
-            style: const TextStyle(
-              color: AppColors.danger,
-              fontWeight: FontWeight.bold,
-              fontSize: 13,
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 8),
-      ...matches.map(
-        (m) => Container(
-          margin: const EdgeInsets.only(bottom: 6),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: AppColors.danger.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppColors.danger.withValues(alpha: 0.4)),
-          ),
-          child: Text(
-            m,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              color: AppColors.danger,
-              fontSize: 13,
-            ),
-          ),
-        ),
-      ),
-    ]);
-  }
-
-  Widget _buildAndroidCard(
-    String packageName,
-    String status,
-    List<String> permissions,
-    Set<String> dangerousPerms,
-    List<dynamic> certificates,
-  ) {
-    final isStatusOk = status == 'success';
-
-    return _buildInfoCard([
-      _buildInfoRow('Package', packageName),
-      _buildInfoRow(
-        'Androguard',
-        isStatusOk ? '✓ Analysis complete' : '⚠ $status',
-      ),
-      _buildInfoRow(
-        'Permissions',
-        '${permissions.length} total, ${dangerousPerms.length} dangerous',
-      ),
-      if (certificates.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        const Text(
-          'Certificate(s):',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 11,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 4),
-        ...(certificates.take(3)).map((cert) {
-          final c = cert as Map<String, dynamic>? ?? {};
-          return Container(
-            margin: const EdgeInsets.only(bottom: 6),
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.07),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (c['subject'] != null)
-                  Text(
-                    'Subject: ${c['subject']}',
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                if (c['issuer'] != null)
-                  Text(
-                    'Issuer: ${c['issuer']}',
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                if (c['sha256'] != null)
-                  SelectableText(
-                    'SHA-256: ${c['sha256']}',
-                    style: const TextStyle(
-                      fontSize: 9,
-                      fontFamily: 'monospace',
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-              ],
-            ),
-          );
-        }),
-      ] else ...[
-        const SizedBox(height: 4),
-        const Text(
-          'No certificate data extracted.',
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
-        ),
-      ],
-      if (permissions.isNotEmpty) ...[
-        const SizedBox(height: 12),
-        const Text(
-          'Permissions:',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 11,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: permissions.take(30).map((p) {
-            final shortP = p
-                .replaceAll('android.permission.', '')
-                .replaceAll('android.', '');
-            final isDangerous = dangerousPerms.any(
-              (d) => p.toUpperCase().contains(d),
-            );
-            return Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: isDangerous
-                    ? AppColors.danger.withValues(alpha: 0.15)
-                    : AppColors.surfaceLight.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  color: isDangerous
-                      ? AppColors.danger.withValues(alpha: 0.5)
-                      : Colors.transparent,
-                ),
-              ),
-              child: Text(
-                shortP,
-                style: TextStyle(
-                  fontSize: 10,
-                  color: isDangerous ? AppColors.danger : AppColors.textPrimary,
-                  fontWeight: isDangerous ? FontWeight.bold : FontWeight.normal,
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-        if (permissions.length > 30)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              '+${permissions.length - 30} more permissions',
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 11,
-              ),
-            ),
-          ),
-      ],
-    ]);
-  }
-
-  Widget _buildSecretsCard(
-    Map<String, dynamic> findings,
-    List<String> suspiciousUrls,
-    List<String> allUrls,
-  ) {
-    return _buildInfoCard([
-      if (findings.isNotEmpty) ...[
-        Row(
-          children: [
-            const Icon(Icons.vpn_key, color: AppColors.danger, size: 18),
-            const SizedBox(width: 8),
-            Text(
-              '${findings.length} secret type(s) found',
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                color: AppColors.danger,
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        ...findings.entries.map(
-          (e) => _buildInfoRow(e.key, '${e.value} occurrence(s)'),
-        ),
-      ],
-      if (suspiciousUrls.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        Text(
-          '${suspiciousUrls.length} suspicious URL(s):',
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            color: AppColors.warning,
-            fontSize: 12,
-          ),
-        ),
-        const SizedBox(height: 4),
-        ...suspiciousUrls
-            .take(5)
-            .map(
-              (u) => Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: SelectableText(
-                  u,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: AppColors.warning,
-                    fontFamily: 'monospace',
-                  ),
-                ),
-              ),
-            ),
-      ],
-      if (allUrls.isNotEmpty && suspiciousUrls.isEmpty)
-        _buildInfoRow(
-          'URLs extracted',
-          '${allUrls.length} (none flagged suspicious)',
-        ),
-    ]);
-  }
-
-  Widget _buildBreakdownCard(List<Map<String, dynamic>> breakdown, int total) {
-    return _buildInfoCard([
-      ...breakdown.map((item) {
-        final pts = item['points'] as int? ?? 0;
-        final factor = item['factor'] as String? ?? '';
-        final pct = total > 0 ? pts / total : 0.0;
-
-        Color barColor = AppColors.success;
-        final cat = item['category'] as String? ?? '';
-        if (cat == 'yara' || cat == 'virustotal' || pts >= 30) {
-          barColor = AppColors.danger;
-        } else if (pts >= 15) {
-          barColor = AppColors.warning;
-        }
-
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      factor,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    '+$pts pts',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: barColor,
-                      fontSize: 12,
-                    ),
+                  Icon(
+                    _techOpen
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    color: AppColors.textSecondary,
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: pct.clamp(0.0, 1.0),
-                  color: barColor,
-                  backgroundColor: barColor.withValues(alpha: 0.15),
-                  minHeight: 5,
-                ),
-              ),
-            ],
-          ),
-        );
-      }),
-      const Divider(color: Colors.white24),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          const Text(
-            'TOTAL RISK SCORE',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-          ),
-          Text(
-            '$total / 100',
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 13,
-              color: AppColors.primary,
             ),
           ),
+          if (_techOpen)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                0,
+                AppSpacing.lg,
+                AppSpacing.lg,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Divider(height: 1),
+                  const SizedBox(height: AppSpacing.lg),
+                  _buildInfoRow(
+                    'Package',
+                    androguard['package_name'] as String? ?? 'Unknown',
+                  ),
+                  _buildInfoRow(
+                    'Size',
+                    '${((fileInfo['size'] as num? ?? 0) / 1024 / 1024).toStringAsFixed(2)} MB',
+                  ),
+                  _buildHashRow('MD5', fileInfo['md5']?.toString() ?? 'N/A'),
+                  _buildHashRow('SHA-1', fileInfo['sha1']?.toString() ?? 'N/A'),
+                  _buildHashRow(
+                    'SHA-256',
+                    fileInfo['sha256']?.toString() ?? 'N/A',
+                  ),
+                  if (certificates.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    _subhead('Signing certificate'),
+                    for (final cert in certificates.take(3))
+                      _buildCertificate(cert as Map<String, dynamic>? ?? {}),
+                  ],
+                  if (findings.isNotEmpty || suspicious.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    _subhead('Secrets and suspicious strings'),
+                    for (final e in findings.entries)
+                      _buildInfoRow(e.key, '${e.value} found'),
+                    for (final u in suspicious.take(5))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: SelectableText(
+                          u,
+                          style: AppText.caption.copyWith(
+                            fontFamily: 'monospace',
+                            color: AppColors.warning,
+                          ),
+                        ),
+                      ),
+                  ],
+                  if (urls.isNotEmpty)
+                    _buildInfoRow('Web links', '${urls.length} inside the app'),
+                  if (permissions.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    _subhead('All ${permissions.length} permissions'),
+                    _buildPermissionChips(permissions, risky),
+                  ],
+                  if (breakdown.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.lg),
+                    _subhead('How the score adds up'),
+                    _buildBreakdown(breakdown, score),
+                  ],
+                ],
+              ),
+            ),
         ],
       ),
-    ]);
+    );
   }
 
-  // ── Helper Widgets ─────────────────────────────────────────────────────────
+  Widget _subhead(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+    child: Text(text, style: AppText.label),
+  );
 
-  Widget _buildSectionHeader(String title, IconData icon) {
-    return Row(
+  Widget _buildCertificate(Map<String, dynamic> c) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (c['subject'] != null)
+            Text('Owner: ${c['subject']}', style: AppText.caption),
+          if (c['issuer'] != null)
+            Text('Issuer: ${c['issuer']}', style: AppText.caption),
+          if (c['sha256'] != null)
+            SelectableText(
+              'SHA-256: ${c['sha256']}',
+              style: AppText.caption.copyWith(fontFamily: 'monospace'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPermissionChips(List<String> permissions, Set<String> risky) {
+    final shown = permissions.take(40).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: AppColors.primary, size: 18),
-        const SizedBox(width: 8),
-        Text(title, style: AppText.label),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final p in shown)
+              Builder(
+                builder: (_) {
+                  final short = p
+                      .replaceAll('android.permission.', '')
+                      .replaceAll('android.', '');
+                  final isRisky = risky.any((d) => p.toUpperCase().contains(d));
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isRisky
+                          ? AppColors.dangerWash
+                          : AppColors.background,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      short,
+                      style: AppText.caption.copyWith(
+                        color: isRisky
+                            ? AppColors.danger
+                            : AppColors.textPrimary,
+                        fontWeight: isRisky
+                            ? FontWeight.w600
+                            : FontWeight.normal,
+                      ),
+                    ),
+                  );
+                },
+              ),
+          ],
+        ),
+        if (permissions.length > shown.length)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              '+${permissions.length - shown.length} more',
+              style: AppText.caption,
+            ),
+          ),
       ],
     );
   }
 
-  Widget _buildInfoCard(List<Widget> children) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.surfaceLight.withValues(alpha: 0.5),
+  Widget _buildBreakdown(List<Map<String, dynamic>> breakdown, int total) {
+    return Column(
+      children: [
+        for (final item in breakdown)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text('${item['factor']}', style: AppText.secondary),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  (item['points'] as num? ?? 0) > 0
+                      ? '+${item['points']}'
+                      : '${item['points']}',
+                  style: AppText.subheading,
+                ),
+              ],
+            ),
+          ),
+        const Divider(height: AppSpacing.lg),
+        Row(
+          children: [
+            Expanded(child: Text('Risk score', style: AppText.subheading)),
+            Text('$total / 100', style: AppText.subheading),
+          ],
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: children,
-      ),
+      ],
     );
   }
+
+  // ── Helper Widgets ─────────────────────────────────────────────────────────
 
   Widget _buildInfoRow(String label, String value) {
     return Padding(
@@ -1238,26 +963,8 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 80,
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ),
+          SizedBox(width: 84, child: Text(label, style: AppText.label)),
+          Expanded(child: Text(value, style: AppText.secondary)),
         ],
       ),
     );
@@ -1269,17 +976,7 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 60,
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
+          SizedBox(width: 84, child: Text(label, style: AppText.label)),
           Expanded(
             child: GestureDetector(
               onLongPress: () {
@@ -1292,12 +989,116 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
               },
               child: SelectableText(
                 value,
-                style: const TextStyle(
-                  fontSize: 10,
+                style: AppText.caption.copyWith(
                   fontFamily: 'monospace',
                   color: AppColors.textPrimary,
                 ),
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Small row widgets ────────────────────────────────────────────────────────
+
+class _CapabilityRow extends StatelessWidget {
+  final String title;
+  final String detail;
+  final Color color;
+  const _CapabilityRow({
+    required this.title,
+    required this.detail,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: 14,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: Icon(Icons.warning_amber_rounded, size: 22, color: color),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: AppText.subheading),
+                const SizedBox(height: 2),
+                Text(detail, style: AppText.secondary),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CheckRow extends StatelessWidget {
+  final ApkCheck check;
+  const _CheckRow(this.check);
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color) = switch (check.state) {
+      CheckState.clear => (Icons.check_rounded, AppColors.success),
+      CheckState.warn => (Icons.priority_high_rounded, AppColors.warning),
+      CheckState.bad => (Icons.close_rounded, AppColors.danger),
+      CheckState.skipped => (Icons.remove_rounded, AppColors.textSecondary),
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: 14,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 22, color: color),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(check.title, style: AppText.subheading),
+                const SizedBox(height: 2),
+                Text(check.detail, style: AppText.secondary),
+                for (final e in check.extra)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: SelectableText(
+                      e,
+                      style: AppText.caption.copyWith(
+                        fontFamily: 'monospace',
+                        color: AppColors.danger,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ],

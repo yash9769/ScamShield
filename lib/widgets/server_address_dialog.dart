@@ -53,7 +53,7 @@ Future<void> showServerAddressDialog(BuildContext context) async {
                   'address.',
                   style: TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 12.5,
+                    fontSize: 13,
                     height: 1.4,
                   ),
                 ),
@@ -75,7 +75,7 @@ Future<void> showServerAddressDialog(BuildContext context) async {
                   'Wi-Fi.',
                   style: TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 11.5,
+                    fontSize: 13,
                     height: 1.4,
                   ),
                 ),
@@ -101,7 +101,7 @@ Future<void> showServerAddressDialog(BuildContext context) async {
                       Expanded(
                         child: Text(
                           status!.message,
-                          style: const TextStyle(fontSize: 12.5, height: 1.4),
+                          style: const TextStyle(fontSize: 13, height: 1.4),
                         ),
                       ),
                     ],
@@ -133,7 +133,7 @@ Future<void> showServerAddressDialog(BuildContext context) async {
                                     ? entry.value
                                     : '${entry.value}: not set up on this server',
                                 style: const TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 13,
                                   color: AppColors.textSecondary,
                                 ),
                               ),
@@ -183,7 +183,7 @@ Future<void> showServerAddressDialog(BuildContext context) async {
               child: const Text(
                 'Save',
                 style: TextStyle(
-                  color: Colors.black,
+                  color: AppColors.onPrimary,
                   fontWeight: FontWeight.bold,
                 ),
               ),

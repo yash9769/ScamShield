@@ -33,6 +33,8 @@
 // language picker says so rather than implying a complete translation.
 
 import 'package:flutter/foundation.dart';
+
+import '../data/app_strings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AppLanguage {
@@ -109,7 +111,12 @@ class LocalizationService {
   /// a missing translation on a scam warning should degrade to a warning the
   /// user can still read, not to `scan_result_scam`.
   static String tr(String key) {
-    return _strings[language.value]?[key] ?? _strings['en']?[key] ?? key;
+    final lang = language.value;
+    return _strings[lang]?[key] ??
+        kExtraStrings[lang]?[key] ??
+        _strings['en']?[key] ??
+        kExtraStrings['en']?[key] ??
+        key;
   }
 
   // ── Strings ───────────────────────────────────────────────────────────────
@@ -128,9 +135,9 @@ class LocalizationService {
       'nav_profile': 'Profile',
 
       // Verdicts — the safety-critical strings
-      'verdict_safe': 'SAFE',
-      'verdict_suspicious': 'SUSPICIOUS',
-      'verdict_scam': 'SCAM',
+      'verdict_safe': 'Safe',
+      'verdict_suspicious': 'Suspicious',
+      'verdict_scam': 'Scam',
       'verdict_safe_detail': 'No known threats found',
       'verdict_suspicious_detail': 'Treat this with caution',
       'verdict_scam_detail': 'Do not reply, click, or pay',
@@ -144,7 +151,7 @@ class LocalizationService {
       'scan_analyzing': 'Analyzing…',
       'scan_clear': 'Clear',
       'scan_empty_input': 'Please enter some text or link to analyze.',
-      'scan_risk_score': 'Risk Score',
+      'scan_risk_score': 'Risk score',
       'scan_summary': 'Summary',
       'scan_factors': 'Why',
 
@@ -153,9 +160,9 @@ class LocalizationService {
       'feedback_privacy':
           'Only the verdict and a fingerprint of the text are '
           'sent — never the message itself.',
-      'feedback_correct': 'Correct',
-      'feedback_legit': "It's legitimate",
-      'feedback_was_scam': 'It was a scam',
+      'feedback_correct': 'Yes, this is right',
+      'feedback_legit': "No, it's genuine",
+      'feedback_was_scam': 'No, it was a scam',
       'feedback_thanks': 'Thanks — that helps improve the detection.',
 
       // Common

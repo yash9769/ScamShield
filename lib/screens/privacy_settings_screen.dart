@@ -78,7 +78,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.textPrimary,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Delete My Data?'),
         content: Text(
@@ -169,7 +169,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
               child: const Text(
                 'Understood',
                 style: TextStyle(
-                  color: Colors.black,
+                  color: AppColors.onPrimary,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -247,7 +247,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                     error!,
                     style: const TextStyle(
                       color: AppColors.danger,
-                      fontSize: 12,
+                      fontSize: 13,
                     ),
                   ),
                 ],
@@ -370,7 +370,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                     error!,
                     style: const TextStyle(
                       color: AppColors.danger,
-                      fontSize: 12,
+                      fontSize: 13,
                     ),
                   ),
                 ],
@@ -448,7 +448,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                 _tile(
                   Icons.hub_outlined,
                   'Third-Party Data Sharing',
-                  'Groq/Gemini, VirusTotal, Safe Browsing, XposedOrNot',
+                  'AI providers, VirusTotal, Safe Browsing, XposedOrNot',
                   onTap: () => _showThirdPartyInfo(context),
                 ),
               ]),
@@ -478,11 +478,11 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                               ),
                               const SizedBox(height: 2),
                               const Text(
-                                'When on, scan text may be sent to Groq/Gemini for a more accurate verdict. '
+                                'When on, scan text may be sent to an AI provider (Groq, NVIDIA, Cerebras or Gemini) for a more accurate verdict. '
                                 'When off, only the on-device heuristic engine is used — scanning still works.',
                                 style: TextStyle(
                                   color: AppColors.textSecondary,
-                                  fontSize: 11.5,
+                                  fontSize: 13,
                                 ),
                               ),
                             ],
@@ -542,10 +542,10 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                         selectedColor: AppColors.primary,
                         labelStyle: TextStyle(
                           color: selected
-                              ? Colors.black
+                              ? AppColors.onPrimary
                               : AppColors.textSecondary,
                           fontWeight: FontWeight.bold,
-                          fontSize: 12,
+                          fontSize: 13,
                         ),
                         backgroundColor: AppColors.background,
                         onSelected: (_) => _setRetention(days),
@@ -582,7 +582,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                     'REQUIRES PRODUCT/LEGAL DECISION before production release.',
                     style: TextStyle(
                       color: AppColors.textSecondary,
-                      fontSize: 12,
+                      fontSize: 13,
                     ),
                   ),
                 ),
@@ -604,7 +604,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
         title: const Text('Third-Party Data Sharing'),
         content: const SingleChildScrollView(
           child: Text(
-            '• Groq or Google Gemini — scan text you submit, for AI classification (whichever is configured server-side).\n\n'
+            '• Groq, NVIDIA, Cerebras or Google Gemini — scan text you submit, for AI classification. The server asks one at a time, only when its own rules are not already sure, and only the providers it has a key for.\n\n'
             '• VirusTotal — the SHA-256 hash of APK files you scan.\n\n'
             '• Google Safe Browsing — URLs found in scanned messages/APKs.\n\n'
             '• XposedOrNot — the email address you enter for breach lookup.\n\n'
@@ -628,9 +628,9 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
   Widget _sectionHeader(String title) => Padding(
     padding: const EdgeInsets.only(bottom: 10, left: 4),
     child: Text(
-      title.toUpperCase(),
+      title,
       style: const TextStyle(
-        fontSize: 11,
+        fontSize: 13,
         fontWeight: FontWeight.bold,
         color: AppColors.textSecondary,
         letterSpacing: 0,
@@ -700,7 +700,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                       subtitle,
                       style: const TextStyle(
                         color: AppColors.textSecondary,
-                        fontSize: 11.5,
+                        fontSize: 13,
                       ),
                     ),
                   ],

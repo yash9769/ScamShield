@@ -31,7 +31,7 @@ class _LanguageScreenState extends State<LanguageScreen> {
             LocalizationService.tr('language_subtitle'),
             style: const TextStyle(
               color: AppColors.textSecondary,
-              fontSize: 12.5,
+              fontSize: 13,
               height: 1.4,
             ),
           ),
@@ -70,7 +70,7 @@ class _LanguageScreenState extends State<LanguageScreen> {
                     LocalizationService.tr('language_partial'),
                     style: const TextStyle(
                       color: AppColors.textSecondary,
-                      fontSize: 11.5,
+                      fontSize: 13,
                       height: 1.45,
                     ),
                   ),
@@ -126,7 +126,7 @@ class _LanguageScreenState extends State<LanguageScreen> {
                       lang.englishName,
                       style: const TextStyle(
                         color: AppColors.textSecondary,
-                        fontSize: 11.5,
+                        fontSize: 13,
                       ),
                     ),
                   ],

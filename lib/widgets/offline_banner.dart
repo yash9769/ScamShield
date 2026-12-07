@@ -47,14 +47,21 @@ class _OfflineBannerState extends State<OfflineBanner>
           _controller.reverse();
         }
       }
-    });
+    }, onError: (Object e) => debugPrint('Connectivity stream error: $e'));
 
     // Check current state on startup
     _checkInitial();
   }
 
   Future<void> _checkInitial() async {
-    final results = await Connectivity().checkConnectivity();
+    final List<ConnectivityResult> results;
+    try {
+      results = await Connectivity().checkConnectivity();
+    } catch (e) {
+      // Unknown is not offline: never show the banner on a guess.
+      debugPrint('Connectivity check failed: $e');
+      return;
+    }
     final offline = results.every((r) => r == ConnectivityResult.none);
     if (offline && mounted) {
       setState(() => _isOffline = true);
@@ -82,14 +89,14 @@ class _OfflineBannerState extends State<OfflineBanner>
             color: AppColors.warning.withValues(alpha: 0.9),
             child: const Row(
               children: [
-                Icon(Icons.wifi_off, color: Colors.black, size: 18),
+                Icon(Icons.wifi_off, color: AppColors.onPrimary, size: 18),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'You are offline. Some features require a network connection.',
                     style: TextStyle(
-                      color: Colors.black,
-                      fontSize: 12,
+                      color: AppColors.onPrimary,
+                      fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

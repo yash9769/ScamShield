@@ -47,7 +47,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   'Policy version ${ConsentService.currentPolicyVersion}',
                   style: const TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 12,
+                    fontSize: 13,
                   ),
                 ),
               ),
@@ -79,11 +79,22 @@ class PrivacyPolicyScreen extends StatelessWidget {
             _section(
               'How scans are analysed',
               'When you submit text for analysis, it is sent to the ScamShield server, which '
-                  'either uses a third-party AI provider (Groq or Gemini, whichever is configured) '
+                  'either uses a third-party AI provider (Groq, NVIDIA, Cerebras or Google Gemini, '
+                  'whichever is configured and available) '
                   'to classify it, or falls back to an on-device rule-based engine if AI analysis '
                   'is unavailable or if you have turned off AI-assisted analysis in '
                   'Settings > Privacy & Data. You can disable AI-assisted analysis at any time; '
                   'scanning continues to work using only the on-device engine.',
+            ),
+            _section(
+              'Reports about wrong answers and app errors',
+              '• Report a wrong answer: only if you tap it, review the text and press Send. '
+                  'We send that text (with phone numbers, emails, UPI ids and long numbers '
+                  'hidden), what ScamShield said, and what you say it should have said. It is '
+                  'not linked to you or your account, and is used only to fix and test the checks. \n'
+                  '• App error reports: when the app hits an unexpected error it sends the error '
+                  'name, a short technical message, the app version and your phone\'s operating '
+                  'system. It never includes what you scanned.',
             ),
             _section(
               'Screenshot and voice-note processing',
@@ -167,7 +178,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
             _section(
               'Third-party services',
               'Depending on server configuration and which optional features you use, data may '
-                  'be forwarded to: Groq or Google Gemini (AI text classification of scan content), '
+                  'be forwarded to: Groq, NVIDIA, Cerebras or Google Gemini (AI text classification of '
+                  'scan content), '
                   'VirusTotal (file-hash reputation), Google Safe Browsing (URL reputation), '
                   'XposedOrNot (email breach data), and Google Firebase Cloud Messaging (delivering '
                   'family-alert push notifications, if you\'ve enabled them). A full list with what '

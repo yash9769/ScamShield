@@ -28,10 +28,16 @@ enum Verdict { safe, caution, scam }
 class VerdictStyle {
   final Verdict verdict;
   final Color color;
+
+  /// A pale tint of [color], for chips and quiet backgrounds.
+  final Color wash;
   final IconData icon;
 
   /// The one-word answer.
   final String label;
+
+  /// The answer as a sentence, for the big verdict panel.
+  final String headline;
 
   /// What to actually do about it. This is the part that matters: a risk score
   /// is a measurement, and someone mid-scam needs an instruction.
@@ -40,8 +46,10 @@ class VerdictStyle {
   const VerdictStyle({
     required this.verdict,
     required this.color,
+    required this.wash,
     required this.icon,
     required this.label,
+    required this.headline,
     required this.advice,
   });
 }
@@ -56,8 +64,10 @@ VerdictStyle verdictStyleFor(String classification) {
       return const VerdictStyle(
         verdict: Verdict.scam,
         color: AppColors.danger,
+        wash: AppColors.dangerWash,
         icon: Icons.dangerous_rounded,
         label: 'Scam',
+        headline: 'This is a scam',
         advice:
             'Do not reply, tap any link, or send money. It is safe to delete this.',
       );
@@ -65,8 +75,10 @@ VerdictStyle verdictStyleFor(String classification) {
       return const VerdictStyle(
         verdict: Verdict.safe,
         color: AppColors.success,
+        wash: AppColors.successWash,
         icon: Icons.check_circle_rounded,
         label: 'Looks safe',
+        headline: 'This looks safe',
         advice:
             'Nothing dangerous found. Still never share a code with someone who '
             'contacted you first.',
@@ -75,8 +87,10 @@ VerdictStyle verdictStyleFor(String classification) {
       return const VerdictStyle(
         verdict: Verdict.caution,
         color: AppColors.warning,
+        wash: AppColors.warningWash,
         icon: Icons.warning_rounded,
         label: 'Be careful',
+        headline: 'Be careful with this',
         advice: 'This may not be genuine. Do not send money or share any code.',
       );
   }
@@ -103,7 +117,7 @@ class VerdictBadge extends StatelessWidget {
         vertical: compact ? 4 : 6,
       ),
       decoration: BoxDecoration(
-        color: v.color.withValues(alpha: 0.14),
+        color: v.wash,
         borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Row(
@@ -115,11 +129,120 @@ class VerdictBadge extends StatelessWidget {
             v.label,
             style: TextStyle(
               color: v.color,
-              fontSize: compact ? 12 : 13,
+              fontSize: compact ? 13 : 14,
               fontWeight: FontWeight.w600,
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The answer, as the loudest thing in the app.
+///
+/// The only place a large area is filled with saturated colour, so nothing
+/// else on any screen competes with it. Icon, a sentence and an instruction:
+/// someone reading this may be about to tap a link or send money, so the
+/// first thing they meet is what to do. Detail goes in a separate panel below.
+class VerdictPanel extends StatelessWidget {
+  final String classification;
+
+  /// Overrides the shared headline (e.g. a translated one).
+  final String? headline;
+
+  /// Overrides the shared advice.
+  final String? advice;
+
+  /// Actions placed on the panel, such as "Report this scam".
+  final List<Widget> actions;
+
+  /// Bigger icon and advice text, for Simple Mode.
+  final bool large;
+
+  const VerdictPanel(
+    this.classification, {
+    super.key,
+    this.headline,
+    this.advice,
+    this.actions = const [],
+    this.large = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final v = verdictStyleFor(classification);
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      label: '${headline ?? v.headline}. ${advice ?? v.advice}',
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(AppSpacing.xxl),
+        decoration: BoxDecoration(
+          color: v.color,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+        child: ExcludeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(v.icon, color: AppColors.onVerdict, size: large ? 56 : 40),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                headline ?? v.headline,
+                style: AppText.display.copyWith(color: AppColors.onVerdict),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                advice ?? v.advice,
+                style: AppText.body.copyWith(
+                  color: AppColors.onVerdict,
+                  fontWeight: FontWeight.w600,
+                  fontSize: large ? 19 : null,
+                ),
+              ),
+              if (actions.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.lg),
+                ...actions,
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A white button for use on a [VerdictPanel].
+class VerdictPanelButton extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final VoidCallback onPressed;
+  final Color verdictColor;
+
+  const VerdictPanelButton({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    required this.verdictColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 20),
+        label: Text(label),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.onVerdict,
+          foregroundColor: verdictColor,
+          iconColor: verdictColor,
+          minimumSize: const Size.fromHeight(52),
+        ),
       ),
     );
   }
@@ -147,12 +270,12 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderColor = tone?.withValues(alpha: 0.35) ?? AppColors.surfaceLight;
+    final borderColor = tone?.withValues(alpha: 0.30) ?? AppColors.surfaceLight;
     final content = Container(
       width: double.infinity,
       padding: padding ?? const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: tone?.withValues(alpha: 0.08) ?? AppColors.surface,
+        color: tone?.withValues(alpha: 0.07) ?? AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: borderColor),
       ),
@@ -256,20 +379,20 @@ class AppListRow extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
+            vertical: 14,
           ),
           child: Row(
             children: [
               Container(
-                width: 36,
-                height: 36,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
                   color: destructive
-                      ? AppColors.danger.withValues(alpha: 0.12)
-                      : AppColors.surfaceLight.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                      ? AppColors.dangerWash
+                      : AppColors.background,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
-                child: Icon(icon, size: 19, color: tint),
+                child: Icon(icon, size: 22, color: tint),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
@@ -328,7 +451,7 @@ class AppListGroup extends StatelessWidget {
             // separates rows without cutting the card in half.
             if (i != children.length - 1)
               const Padding(
-                padding: EdgeInsets.only(left: 64, right: AppSpacing.lg),
+                padding: EdgeInsets.only(left: 68, right: AppSpacing.lg),
                 child: Divider(height: 1),
               ),
           ],

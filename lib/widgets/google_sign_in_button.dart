@@ -34,9 +34,11 @@ class GoogleSignInButton extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           backgroundColor: Colors.white,
           disabledBackgroundColor: Colors.white.withValues(alpha: 0.6),
-          side: BorderSide.none,
+          // Google's own light button: white with a grey edge, which on the
+          // light app background is what keeps it visible.
+          side: const BorderSide(color: Color(0xFF747775)),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ),
         child: isLoading
@@ -111,7 +113,7 @@ class AuthDivider extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: 12),
           child: Text(
             'or',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
           ),
         ),
         Expanded(

@@ -43,10 +43,17 @@ class ShareIntentService {
     );
 
     // Shared content that launched the app from a cold start.
-    ReceiveSharingIntent.instance.getInitialMedia().then((files) {
-      _handle(files);
-      ReceiveSharingIntent.instance.reset();
-    });
+    // Fails soft like the stream above: a plugin error here must not surface
+    // as an uncaught error on the app's first frame.
+    ReceiveSharingIntent.instance
+        .getInitialMedia()
+        .then((files) {
+          _handle(files);
+          ReceiveSharingIntent.instance.reset();
+        })
+        .catchError((Object e) {
+          debugPrint('ShareIntentService: initial share unavailable ($e)');
+        });
   }
 
   /// Cancels the share intent listener and cleans up resources.

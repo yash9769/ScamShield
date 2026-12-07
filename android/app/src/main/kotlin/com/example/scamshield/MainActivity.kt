@@ -2,14 +2,16 @@ package com.example.scamshield
 
 import android.app.admin.DevicePolicyManager
 import android.content.Context
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import org.json.JSONArray
 
-class MainActivity : FlutterActivity() {
+// FlutterFragmentActivity: the fingerprint/face prompt for the Safe Vault
+// (local_auth) needs a FragmentActivity.
+class MainActivity : FlutterFragmentActivity() {
     private val CHANNEL = "com.example.scamshield/security"
     private val SMS_METHOD_CHANNEL = "com.example.scamshield/sms"
     private val SMS_EVENT_CHANNEL = "com.example.scamshield/sms_stream"
@@ -76,7 +78,19 @@ class MainActivity : FlutterActivity() {
             }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
-            if (call.method == "checkDeviceIntegrity") {
+            if (call.method == "setSecure") {
+                // FLAG_SECURE: no screenshots, screen recording, or preview in
+                // the recent-apps list while the Safe Vault is open.
+                val on = call.argument<Boolean>("on") ?: false
+                runOnUiThread {
+                    if (on) {
+                        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                }
+                result.success(true)
+            } else if (call.method == "checkDeviceIntegrity") {
                 val isRooted = checkRootMethod1() || checkRootMethod2()
                 val isEmulator = checkIsEmulator()
                 

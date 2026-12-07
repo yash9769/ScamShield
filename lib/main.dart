@@ -27,15 +27,43 @@ import 'services/simple_mode_service.dart';
 import 'services/home_widget_service.dart';
 import 'services/data_change_notifier.dart';
 import 'screens/simple_home_screen.dart';
+import 'services/error_reporter_service.dart';
+import 'services/sms_screening_service.dart';
 import 'screens/consent_screen.dart';
 import 'data/repositories/scan_repository.dart';
 import 'data/repositories/preferences_repository.dart';
 // Conditionally import platform-specific code for web compatibility
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
 
 void main() async {
   try {
     WidgetsFlutterBinding.ensureInitialized();
+    // Dark status-bar icons on the light ground, on every screen, including
+    // the ones without an AppBar to set it.
+    SystemChrome.setSystemUIOverlayStyle(kSystemOverlay);
+
+    // Safety net for release builds: a screen that fails to build shows a short
+    // message instead of Flutter's blank grey box, and an error nobody caught in
+    // async code is logged instead of escaping. Debug builds keep the red error
+    // screen, which is what a developer needs to see.
+    if (kReleaseMode) {
+      ErrorWidget.builder = (details) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.all(16),
+          color: AppColors.background,
+          child: const Text(
+            'Something went wrong on this screen. Go back and try again.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+          ),
+        ),
+      );
+    }
+    // Also tells the ScamShield team (see ErrorReporterService), so a crash on
+    // someone else's phone is not invisible.
+    ErrorReporterService.install();
 
     // Initialize core services with error handling
     // First: every server-backed service reads this address.
@@ -64,6 +92,7 @@ void main() async {
     if (!kIsWeb) {
       unawaited(_safeExecute(PushNotificationService.init));
       unawaited(_safeExecute(VerdictFeedbackService.flushPending));
+      unawaited(_safeExecute(SmsScreeningService.initIfEnabled));
       DataChangeNotifier.version.addListener(HomeWidgetService.refreshSoon);
       unawaited(_safeExecute(HomeWidgetService.refresh));
     }
@@ -72,6 +101,7 @@ void main() async {
       ScamShieldApp(startLoggedIn: startLoggedIn, hasConsented: hasConsented),
     );
   } catch (e, stackTrace) {
+    unawaited(ErrorReporterService.record(e, stackTrace));
     // Show an error screen if initialization fails
     runApp(
       MaterialApp(
@@ -92,7 +122,7 @@ void main() async {
                   const Text(
                     'Failed to initialize ScamShield',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: AppColors.textPrimary,
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
                     ),
@@ -119,7 +149,7 @@ void main() async {
                     child: const Text(
                       'Retry',
                       style: TextStyle(
-                        color: Colors.black,
+                        color: AppColors.onPrimary,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -182,6 +212,36 @@ class _ScamShieldAppState extends State<ScamShieldApp> {
   late bool _hasConsented = widget.hasConsented;
 
   @override
+  void initState() {
+    super.initState();
+    LocalizationService.language.addListener(_onLanguageChanged);
+  }
+
+  @override
+  void dispose() {
+    LocalizationService.language.removeListener(_onLanguageChanged);
+    super.dispose();
+  }
+
+  /// Screens read their words through LocalizationService.tr(), which is not
+  /// something Flutter can watch, and several of them are `const` or sit in
+  /// fields that never rebuild. So on a language change every screen already
+  /// on the stack is told to build again, keeping its state (typed text,
+  /// scroll position, where you are). Without this the language only changed
+  /// after restarting the app, which is what "language isn't working" was.
+  void _onLanguageChanged() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      void rebuild(Element element) {
+        element.markNeedsBuild();
+        element.visitChildren(rebuild);
+      }
+
+      (context as Element).visitChildren(rebuild);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     // Rebuilding the whole tree on a language change is the point: without it
     // the choice would only take effect on next launch, which reads as a
@@ -222,10 +282,9 @@ class _MainNavigationState extends State<MainNavigation>
   int _selectedIndex = 0;
   String _lastCopiedText = "";
 
-  final List<Widget> _screens = [
-    const HomeScreen(),
+  late final List<Widget> _screens = [
+    HomeScreen(onOpenScan: () => setState(() => _selectedIndex = 1)),
     const ScanScreen(),
-    const BreachScreen(),
     const HistoryScreen(),
     const LearnScreen(),
     const ProfileScreen(),
@@ -278,15 +337,11 @@ class _MainNavigationState extends State<MainNavigation>
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: AppColors.surfaceLight,
+        backgroundColor: AppColors.textPrimary,
         duration: const Duration(seconds: 8),
         content: Row(
           children: [
-            const Icon(
-              Icons.mark_email_unread,
-              color: AppColors.warning,
-              size: 20,
-            ),
+            const Icon(Icons.mark_email_unread, color: Colors.white, size: 20),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -301,9 +356,10 @@ class _MainNavigationState extends State<MainNavigation>
           ],
         ),
         action: SnackBarAction(
-          label: 'REVIEW',
-          textColor: AppColors.primary,
-          onPressed: () => setState(() => _selectedIndex = 2),
+          label: 'Review',
+          onPressed: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const BreachScreen())),
         ),
       ),
     );
@@ -355,7 +411,7 @@ class _MainNavigationState extends State<MainNavigation>
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                backgroundColor: AppColors.surfaceLight,
+                backgroundColor: AppColors.textPrimary,
                 duration: const Duration(seconds: 8),
                 behavior: SnackBarBehavior.floating,
                 margin: EdgeInsets.only(
@@ -365,11 +421,7 @@ class _MainNavigationState extends State<MainNavigation>
                 ),
                 content: Row(
                   children: [
-                    const Icon(
-                      Icons.security,
-                      color: AppColors.primary,
-                      size: 20,
-                    ),
+                    const Icon(Icons.security, color: Colors.white, size: 20),
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Text(
@@ -422,33 +474,26 @@ class _MainNavigationState extends State<MainNavigation>
 
   @override
   Widget build(BuildContext context) {
-    // Sentence case labels; these were "HOME", "SCAN", "BREACH", "HISTORY",
-    // "LEARN", "PROFILE", six shouted words along the bottom of every screen.
+    // Five tabs, the most a bottom bar should carry. The email-leak check is
+    // one tap away on Home, where it sits with the other "also check" tools.
     final items = <(IconData, IconData, String)>[
       (Icons.home_outlined, Icons.home_rounded, 'nav_home'),
-      (Icons.search_rounded, Icons.search_rounded, 'nav_scan'),
-      (
-        Icons.mark_email_unread_outlined,
-        Icons.mark_email_unread_rounded,
-        'nav_breach',
-      ),
+      (Icons.shield_outlined, Icons.shield_rounded, 'nav_scan'),
       (Icons.history_rounded, Icons.history_rounded, 'nav_history'),
       (Icons.school_outlined, Icons.school_rounded, 'nav_learn'),
       (Icons.person_outline_rounded, Icons.person_rounded, 'nav_profile'),
     ];
     return Scaffold(
       body: IndexedStack(index: _selectedIndex, children: _screens),
-      // Black like the screens above it, split off by a hairline: the bar
-      // belongs to the app instead of sitting on it as a separate slab.
-      bottomNavigationBar: Container(
+      bottomNavigationBar: DecoratedBox(
         decoration: const BoxDecoration(
-          color: Colors.black,
-          border: Border(top: BorderSide(color: Color(0xFF2C2C2E), width: 0.5)),
+          color: AppColors.surface,
+          border: Border(top: BorderSide(color: AppColors.surfaceLight)),
         ),
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.only(top: 4, bottom: 2),
+            padding: const EdgeInsets.only(top: 6, bottom: 4),
             child: BottomNavigationBar(
               currentIndex: _selectedIndex,
               onTap: (index) {
@@ -460,11 +505,9 @@ class _MainNavigationState extends State<MainNavigation>
               backgroundColor: Colors.transparent,
               elevation: 0,
               type: BottomNavigationBarType.fixed,
-              selectedFontSize: 10.5,
-              unselectedFontSize: 10.5,
-              iconSize: 23,
-              selectedItemColor: AppColors.textPrimary,
-              unselectedItemColor: const Color(0xFF6E6E73),
+              selectedFontSize: 12,
+              unselectedFontSize: 12,
+              iconSize: 24,
               items: [
                 for (final (icon, active, key) in items)
                   BottomNavigationBarItem(

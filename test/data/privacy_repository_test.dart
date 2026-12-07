@@ -13,11 +13,13 @@ import 'package:scamshield/data/models/scan_record.dart';
 import 'package:scamshield/data/repositories/scan_repository.dart';
 import 'package:scamshield/data/repositories/preferences_repository.dart';
 import 'package:scamshield/services/consent_service.dart';
+import '../support/isolated_db.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+  useIsolatedDatabase();
 
   late DatabaseHelper dbHelper;
   late ScanRepository scanRepo;
@@ -79,29 +81,32 @@ void main() {
       expect(await scanRepo.loadHistory(), hasLength(1));
     });
 
-    test('a deletion made via one ScanRepository instance is visible from another', () async {
-      // Regression test: every screen constructs its own `ScanRepository()`
-      // (see lib/screens/history_screen.dart, privacy_settings_screen.dart,
-      // data_privacy_service.dart, etc). Each instance used to get its own
-      // private LocalCache, so "Delete My Data" (a different instance than
-      // the History screen's) would clear the database but the History
-      // screen would keep showing its stale cached list until some other
-      // write happened to invalidate it — the user's erasure request would
-      // appear to silently fail. ScanRepository now shares one cache across
-      // instances by default specifically to prevent this.
-      final screenA = ScanRepository(dbHelper: dbHelper);
-      final screenB = ScanRepository(dbHelper: dbHelper);
+    test(
+      'a deletion made via one ScanRepository instance is visible from another',
+      () async {
+        // Regression test: every screen constructs its own `ScanRepository()`
+        // (see lib/screens/history_screen.dart, privacy_settings_screen.dart,
+        // data_privacy_service.dart, etc). Each instance used to get its own
+        // private LocalCache, so "Delete My Data" (a different instance than
+        // the History screen's) would clear the database but the History
+        // screen would keep showing its stale cached list until some other
+        // write happened to invalidate it — the user's erasure request would
+        // appear to silently fail. ScanRepository now shares one cache across
+        // instances by default specifically to prevent this.
+        final screenA = ScanRepository(dbHelper: dbHelper);
+        final screenB = ScanRepository(dbHelper: dbHelper);
 
-      await screenA.saveScan(makeRecord(text: 'visible everywhere'));
-      // screenB "opens the History screen" and loads (and caches) the list.
-      expect(await screenB.loadHistory(), hasLength(1));
+        await screenA.saveScan(makeRecord(text: 'visible everywhere'));
+        // screenB "opens the History screen" and loads (and caches) the list.
+        expect(await screenB.loadHistory(), hasLength(1));
 
-      // A different screen instance (e.g. Privacy & Data) erases everything.
-      await screenA.clearHistory();
+        // A different screen instance (e.g. Privacy & Data) erases everything.
+        await screenA.clearHistory();
 
-      // screenB must not keep serving the stale cached list.
-      expect(await screenB.loadHistory(), isEmpty);
-    });
+        // screenB must not keep serving the stale cached list.
+        expect(await screenB.loadHistory(), isEmpty);
+      },
+    );
   });
 
   group('ScanRepository — retention cleanup', () {
@@ -125,14 +130,17 @@ void main() {
       expect(remaining.first.inputText, 'recent scan');
     });
 
-    test('deleteOlderThan(0 effectively unused) leaves nothing when never called', () async {
-      await scanRepo.saveScan(makeRecord(text: 'a'));
-      // Retention is opt-in (autoDeleteDays defaults to 0 / "never") — the
-      // app must not silently purge history unless the user configured it.
-      final prefs = await prefsRepo.load();
-      expect(prefs.autoDeleteDays, 0);
-      expect(await scanRepo.loadHistory(), hasLength(1));
-    });
+    test(
+      'deleteOlderThan(0 effectively unused) leaves nothing when never called',
+      () async {
+        await scanRepo.saveScan(makeRecord(text: 'a'));
+        // Retention is opt-in (autoDeleteDays defaults to 0 / "never") — the
+        // app must not silently purge history unless the user configured it.
+        final prefs = await prefsRepo.load();
+        expect(prefs.autoDeleteDays, 0);
+        expect(await scanRepo.loadHistory(), hasLength(1));
+      },
+    );
   });
 
   group('PreferencesRepository — consent record', () {
@@ -153,67 +161,98 @@ void main() {
       expect(DateTime.tryParse(prefs.consentTimestamp!), isNotNull);
     });
 
-    test('setAiProcessingEnabled is independent of essential consent', () async {
-      await prefsRepo.grantConsent('1.0.0');
-      await prefsRepo.setAiProcessingEnabled(false);
+    test(
+      'setAiProcessingEnabled is independent of essential consent',
+      () async {
+        await prefsRepo.grantConsent('1.0.0');
+        await prefsRepo.setAiProcessingEnabled(false);
 
-      final prefs = await prefsRepo.load();
-      expect(prefs.hasConsented, isTrue, reason: 'withdrawing AI consent must not revoke essential consent');
-      expect(prefs.aiProcessingEnabled, isFalse);
-    });
+        final prefs = await prefsRepo.load();
+        expect(
+          prefs.hasConsented,
+          isTrue,
+          reason: 'withdrawing AI consent must not revoke essential consent',
+        );
+        expect(prefs.aiProcessingEnabled, isFalse);
+      },
+    );
 
-    test('resetToDefaults clears the consent record (used by account deletion)', () async {
-      await prefsRepo.grantConsent('1.0.0');
-      await prefsRepo.setAutoDelete(90);
+    test(
+      'resetToDefaults clears the consent record (used by account deletion)',
+      () async {
+        await prefsRepo.grantConsent('1.0.0');
+        await prefsRepo.setAutoDelete(90);
 
-      await prefsRepo.resetToDefaults();
+        await prefsRepo.resetToDefaults();
 
-      final prefs = await prefsRepo.load();
-      expect(prefs.hasConsented, isFalse);
-      expect(prefs.consentVersion, isEmpty);
-      expect(prefs.autoDeleteDays, 0);
-    });
+        final prefs = await prefsRepo.load();
+        expect(prefs.hasConsented, isFalse);
+        expect(prefs.consentVersion, isEmpty);
+        expect(prefs.autoDeleteDays, 0);
+      },
+    );
   });
 
   group('ConsentService — consent-state handling', () {
-    test('hasGivenCurrentConsent is false before any consent is granted', () async {
-      final service = ConsentService(repository: prefsRepo);
-      expect(await service.hasGivenCurrentConsent(), isFalse);
-    });
+    test(
+      'hasGivenCurrentConsent is false before any consent is granted',
+      () async {
+        final service = ConsentService(repository: prefsRepo);
+        expect(await service.hasGivenCurrentConsent(), isFalse);
+      },
+    );
 
-    test('hasGivenCurrentConsent is true after granting the current policy version', () async {
-      final service = ConsentService(repository: prefsRepo);
-      await service.grantEssentialConsent();
-      expect(await service.hasGivenCurrentConsent(), isTrue);
-    });
+    test(
+      'hasGivenCurrentConsent is true after granting the current policy version',
+      () async {
+        final service = ConsentService(repository: prefsRepo);
+        await service.grantEssentialConsent();
+        expect(await service.hasGivenCurrentConsent(), isTrue);
+      },
+    );
 
-    test('consent for an old policy version does not satisfy the current one', () async {
-      // Simulates a user who agreed before a policy bump.
-      await prefsRepo.grantConsent('0.0.1-old');
-      final service = ConsentService(repository: prefsRepo);
-      expect(await service.hasGivenCurrentConsent(), isFalse);
-    });
+    test(
+      'consent for an old policy version does not satisfy the current one',
+      () async {
+        // Simulates a user who agreed before a policy bump.
+        await prefsRepo.grantConsent('0.0.1-old');
+        final service = ConsentService(repository: prefsRepo);
+        expect(await service.hasGivenCurrentConsent(), isFalse);
+      },
+    );
 
-    test('AI-processing consent toggles independently and is reflected immediately', () async {
-      final service = ConsentService(repository: prefsRepo);
-      expect(await service.isAiProcessingEnabled(), isTrue);
+    test(
+      'AI-processing consent toggles independently and is reflected immediately',
+      () async {
+        final service = ConsentService(repository: prefsRepo);
+        expect(await service.isAiProcessingEnabled(), isTrue);
 
-      await service.setAiProcessingEnabled(false);
-      expect(await service.isAiProcessingEnabled(), isFalse);
-      expect(ConsentService.aiProcessingEnabled.value, isFalse);
+        await service.setAiProcessingEnabled(false);
+        expect(await service.isAiProcessingEnabled(), isFalse);
+        expect(ConsentService.aiProcessingEnabled.value, isFalse);
 
-      await service.setAiProcessingEnabled(true);
-      expect(await service.isAiProcessingEnabled(), isTrue);
-    });
+        await service.setAiProcessingEnabled(true);
+        expect(await service.isAiProcessingEnabled(), isTrue);
+      },
+    );
 
-    test('consentRecord reports the current and agreed policy versions', () async {
-      final service = ConsentService(repository: prefsRepo);
-      await service.grantEssentialConsent();
-      final record = await service.consentRecord();
-      expect(record['privacyPolicyVersionAgreed'], ConsentService.currentPolicyVersion);
-      expect(record['currentPrivacyPolicyVersion'], ConsentService.currentPolicyVersion);
-      expect(record['agreedAt'], isNotNull);
-      expect(record['aiProcessingConsent'], isTrue);
-    });
+    test(
+      'consentRecord reports the current and agreed policy versions',
+      () async {
+        final service = ConsentService(repository: prefsRepo);
+        await service.grantEssentialConsent();
+        final record = await service.consentRecord();
+        expect(
+          record['privacyPolicyVersionAgreed'],
+          ConsentService.currentPolicyVersion,
+        );
+        expect(
+          record['currentPrivacyPolicyVersion'],
+          ConsentService.currentPolicyVersion,
+        );
+        expect(record['agreedAt'], isNotNull);
+        expect(record['aiProcessingConsent'], isTrue);
+      },
+    );
   });
 }

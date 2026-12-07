@@ -1,5 +1,6 @@
 // lib/services/api_service.dart
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
@@ -53,6 +54,7 @@ class ApiService {
           .timeout(BackendConfig.timeout(const Duration(seconds: 10)));
 
       if (response.statusCode == 200) {
+        BackendConfig.markAwake();
         final Map<String, dynamic> data = jsonDecode(response.body);
         return _parseAnalysisResult(data);
       } else {
@@ -87,83 +89,93 @@ class ApiService {
   }
 
   /// Calls the FastAPI backend to analyze a voice note file.
-  static Future<AnalysisResult> analyzeVoice(File audioFile) async {
+  static Future<AnalysisResult> analyzeVoice(File audioFile) => _analyzeUpload(
+    audioFile,
+    path: '/analyze-voice',
+    // Whisper transcription is slow, so voice gets a long timeout; 10 s made
+    // every real voice note "fail".
+    timeout: const Duration(seconds: 90),
+    failureLabel: voiceFailedLabel,
+  );
+
+  /// Calls the FastAPI backend to analyze a screenshot image file via OCR.
+  static Future<AnalysisResult> analyzeImage(File imageFile) => _analyzeUpload(
+    imageFile,
+    path: '/analyze-image',
+    timeout: const Duration(seconds: 45),
+    failureLabel: imageFailedLabel,
+  );
+
+  static const String voiceFailedLabel = 'Voice Note Scan Failed';
+  static const String imageFailedLabel = 'Image Scan Failed';
+
+  /// The failure description when no server answered at all, as opposed to a
+  /// server that answered and explained why it could not analyse the file.
+  static const String uploadUnreachable =
+      'The ScamShield server could not be reached.';
+
+  static Future<AnalysisResult> _analyzeUpload(
+    File file, {
+    required String path,
+    required Duration timeout,
+    required String failureLabel,
+  }) async {
+    String reason = uploadUnreachable;
     try {
       final request = http.MultipartRequest(
         'POST',
-        Uri.parse('$_baseUrl/analyze-voice'),
+        Uri.parse('$_baseUrl$path'),
       );
-      request.files.add(
-        await http.MultipartFile.fromPath('file', audioFile.path),
-      );
-      final streamedResponse = await request.send().timeout(
-        BackendConfig.timeout(const Duration(seconds: 90)),
+      request.files.add(await http.MultipartFile.fromPath('file', file.path));
+      final streamed = await request.send().timeout(
+        BackendConfig.timeout(timeout),
       );
       final response = await http.Response.fromStream(
-        streamedResponse,
-      ).timeout(BackendConfig.timeout(const Duration(seconds: 90)));
+        streamed,
+      ).timeout(BackendConfig.timeout(timeout));
       if (response.statusCode == 200) {
         return _parseAnalysisResult(jsonDecode(response.body));
       }
+      // The server says why it refused (no speech found, no text in the
+      // picture, file too large, transcription not set up). Showing that is
+      // far more useful than a generic "unreachable", which sends people
+      // checking a server address that is fine.
+      reason =
+          _serverDetail(response.body) ??
+          'The server could not analyse this file.';
+    } on TimeoutException {
+      reason =
+          'The server took too long to answer. If it was asleep, try again in a minute.';
     } catch (e) {
-      // Whisper transcription is slow, so these calls get a long timeout (90 s
-      // voice, 45 s image); 10 s made every real voice note "fail".
-      debugPrint('Voice API error: $e');
+      debugPrint('Upload analysis error ($path): $e');
     }
-    return const AnalysisResult(
+    return AnalysisResult(
       classification: ScamClassification.suspicious,
       riskScore: 0,
       aiPowered: false,
       reasons: [
         DetectionReason(
-          label: 'Voice Note Scan Failed',
-          description: 'Voice note analysis failed or backend was unreachable.',
+          label: failureLabel,
+          description: reason,
           scoreContribution: 0,
           iconCategory: IconCategory.suspicious,
         ),
       ],
-      summary:
-          'Voice note could not be analyzed because the service was unreachable or returned an error.',
+      summary: 'Not analysed: $reason This is not a verdict of safety.',
     );
   }
 
-  /// Calls the FastAPI backend to analyze a screenshot image file via OCR.
-  static Future<AnalysisResult> analyzeImage(File imageFile) async {
+  /// FastAPI puts a refusal's reason in `detail`, a string for HTTPException
+  /// and a list for validation errors.
+  static String? _serverDetail(String body) {
     try {
-      final request = http.MultipartRequest(
-        'POST',
-        Uri.parse('$_baseUrl/analyze-image'),
-      );
-      request.files.add(
-        await http.MultipartFile.fromPath('file', imageFile.path),
-      );
-      final streamedResponse = await request.send().timeout(
-        BackendConfig.timeout(const Duration(seconds: 45)),
-      );
-      final response = await http.Response.fromStream(
-        streamedResponse,
-      ).timeout(BackendConfig.timeout(const Duration(seconds: 45)));
-      if (response.statusCode == 200) {
-        return _parseAnalysisResult(jsonDecode(response.body));
+      final decoded = jsonDecode(body);
+      if (decoded is Map && decoded['detail'] is String) {
+        final text = (decoded['detail'] as String).trim();
+        if (text.isNotEmpty) return text.endsWith('.') ? text : '$text.';
       }
-    } catch (e) {
-      debugPrint('Image OCR API error: $e');
-    }
-    return const AnalysisResult(
-      classification: ScamClassification.suspicious,
-      riskScore: 0,
-      aiPowered: false,
-      reasons: [
-        DetectionReason(
-          label: 'Image Scan Failed',
-          description: 'OCR analysis failed or backend was unreachable.',
-          scoreContribution: 0,
-          iconCategory: IconCategory.suspicious,
-        ),
-      ],
-      summary:
-          'OCR image analysis failed because the service was unreachable or returned an error.',
-    );
+    } catch (_) {}
+    return null;
   }
 
   static AnalysisResult _parseAnalysisResult(Map<String, dynamic> json) {

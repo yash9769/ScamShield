@@ -9,16 +9,25 @@ class UserProfileService {
   static const String _titleKey = 'scamshield_user_title';
   static const String _avatarKey = 'scamshield_user_avatar';
 
-  static const String defaultAvatar = 'https://i.pravatar.cc/300?u=alexchen';
+  /// No picture until the user picks one: a stranger's stock face as "you"
+  /// looked like a placeholder that had never been replaced. Screens show a
+  /// person icon for an empty avatar.
+  static const String defaultAvatar = '';
+  static const String defaultName = 'Your profile';
+  static const String defaultTitle = 'Protected by ScamShield';
+
+  /// Older builds stored titles with this prefix; it is not shown any more.
+  static String displayTitle(String title) =>
+      title.replaceFirst('Intelligence Level: ', '');
 
   static final ValueNotifier<String> avatarNotifier = ValueNotifier<String>(
     defaultAvatar,
   );
   static final ValueNotifier<String> nameNotifier = ValueNotifier<String>(
-    'Alex Chen',
+    defaultName,
   );
   static final ValueNotifier<String> titleNotifier = ValueNotifier<String>(
-    'Intelligence Level: Advanced Protector',
+    defaultTitle,
   );
 
   static bool _initialized = false;
@@ -37,10 +46,8 @@ class UserProfileService {
     if (_initialized) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final name = prefs.getString(_nameKey) ?? 'Alex Chen';
-      final title =
-          prefs.getString(_titleKey) ??
-          'Intelligence Level: Advanced Protector';
+      final name = prefs.getString(_nameKey) ?? defaultName;
+      final title = prefs.getString(_titleKey) ?? defaultTitle;
       final avatar = prefs.getString(_avatarKey) ?? defaultAvatar;
 
       nameNotifier.value = name;

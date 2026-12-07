@@ -5,6 +5,19 @@ import 'package:file_picker/file_picker.dart';
 import 'apk_analyzer_service.dart';
 import 'backend_config.dart';
 
+// The permissions the phone's engine scores, highlighted in the report.
+const _dangerousOnPhone = [
+  'RECEIVE_SMS',
+  'READ_SMS',
+  'SEND_SMS',
+  'SYSTEM_ALERT_WINDOW',
+  'BIND_ACCESSIBILITY_SERVICE',
+  'INSTALL_PACKAGES',
+  'REQUEST_INSTALL_PACKAGES',
+  'BIND_DEVICE_ADMIN',
+  'MANAGE_DEVICE_ADMINS',
+];
+
 class ScannerService {
   final String baseUrl;
 
@@ -47,7 +60,14 @@ class ScannerService {
         data['scan_mode'] = 'server';
         return data;
       }
+      if (response.statusCode == 400 || response.statusCode == 413) {
+        // The server read the file and refused it (not an app, too big):
+        // the phone's engine would only fail on it too, less clearly.
+        throw ApkScanException(_serverDetail(response.body));
+      }
       reason = 'server_error_${response.statusCode}';
+    } on ApkScanException {
+      rethrow;
     } catch (_) {
       // Unreachable, offline or timed out: fall back to the local static engine.
     }
@@ -56,6 +76,14 @@ class ScannerService {
     final local = await _performLocalScan(apkFile);
     local['fallback_reason'] = reason;
     return local;
+  }
+
+  static String _serverDetail(String body) {
+    try {
+      final detail = (jsonDecode(body) as Map<String, dynamic>)['detail'];
+      if (detail is String && detail.isNotEmpty) return detail;
+    } catch (_) {}
+    return 'This file could not be scanned. Make sure it is an Android app (.apk).';
   }
 
   Future<Map<String, dynamic>> _performLocalScan(PlatformFile apkFile) async {
@@ -70,7 +98,7 @@ class ScannerService {
           p.contains('READ_SMS') ||
           p.contains('SEND_SMS'),
     )) {
-      riskFactors.add('Requests sensitive SMS reading/sending permissions.');
+      riskFactors.add('Can read or send your SMS, including bank OTPs.');
       riskScore += 30;
     }
     if (result.permissions.any(
@@ -79,7 +107,7 @@ class ScannerService {
           p.contains('BIND_ACCESSIBILITY_SERVICE'),
     )) {
       riskFactors.add(
-        'Requests overlay or accessibility service permissions (common in banking Trojans).',
+        'Can draw over other apps or control your screen, as banking trojans do.',
       );
       riskScore += 35;
     }
@@ -88,18 +116,25 @@ class ScannerService {
           p.contains('INSTALL_PACKAGES') ||
           p.contains('REQUEST_INSTALL_PACKAGES'),
     )) {
-      riskFactors.add('Can silently download or install third-party packages.');
+      riskFactors.add('Can install other apps.');
       riskScore += 20;
     }
-    if (result.secrets.isNotEmpty) {
+    if (result.permissions.any(
+      (p) =>
+          p.contains('BIND_DEVICE_ADMIN') || p.contains('MANAGE_DEVICE_ADMINS'),
+    )) {
       riskFactors.add(
-        'Contains hardcoded API keys/secrets inside dex/so binaries.',
+        'Can make itself a device administrator, so it is hard to remove.',
       );
+      riskScore += 40;
+    }
+    if (result.secrets.isNotEmpty) {
+      riskFactors.add('Contains secret keys written into its code.');
       riskScore += 25;
     }
     if (result.urls.isNotEmpty) {
       riskFactors.add(
-        'Extracted ${result.urls.length} remote network endpoints.',
+        'Contains ${result.urls.length} web address(es) it may connect to.',
       );
       riskScore += 10;
     }
@@ -139,6 +174,10 @@ class ScannerService {
       },
       'androguard': {
         'permissions': result.permissions,
+        'dangerous_permissions': [
+          for (final p in result.permissions)
+            if (_dangerousOnPhone.any(p.contains)) p,
+        ],
         'package_name': result.metadata['Package'] ?? apkFile.name,
         'certificates': result.certificates,
       },
