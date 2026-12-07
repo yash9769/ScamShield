@@ -84,7 +84,7 @@ figcaption {{ font-size:29px; margin-top:12px; font-weight:600; line-height:1.25
 .qrs {{ background:#fff; border:3px solid var(--line); border-radius:30px; padding:20px 30px; display:grid; grid-template-columns:1fr 1fr; gap:26px; text-align:center; }}
 .qrs svg {{ width:62%; height:auto; display:block; margin:0 auto 12px; }}
 .qrs div {{ font-size:28px; font-weight:600; line-height:1.25; }}
-.refs {{ background:#fff; border:3px solid var(--line); border-radius:30px; padding:18px 30px; font-size:26px; line-height:1.3; }}
+.refs {{ background:#fff; border:3px solid var(--line); border-radius:30px; padding:16px 28px; font-size:24px; line-height:1.25; }}
 .refs h3 {{ font-size:36px; margin-bottom:8px; }}
 .refs p {{ margin:5px 0; }}
 .pill {{ display:inline-block; padding:3px 18px; border-radius:30px; font-weight:600; color:#fff; font-size:.9em; }}
@@ -176,10 +176,10 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
   <section><h2>Introduction</h2><div class="body">
    <div class="hl"><b class="num">₹22,845 crore</b>lost to cyber fraud in India in 2024, about 206% more than in 2023 (Ministry of Home Affairs, Lok Sabha reply, July 2025)<span class="cite">[1]</span></div>
    <ul>
-    <li>Victims have only seconds to decide, under pressure from a caller or message.</li>
+    <li>Victims have only seconds to decide, under pressure from a caller or message<span class="cite">[7],[8]</span>.</li>
     <li>Scripts keep changing: digital arrest, KYC expiry, task-and-deposit jobs, “sent by mistake”, fake courier fees.</li>
-    <li>Many users are older or more comfortable in Hindi, Marathi or another Indian language than in English.</li>
-    <li>A person who is told <i>why</i> a message is risky, and what to do next (call <b>1930</b>)<span class="cite">[6]</span>, is more likely to stop.</li>
+    <li>Many users are older or more comfortable in Hindi, Marathi or another Indian language than in English<span class="cite">[9]</span>.</li>
+    <li>A person who is told <i>why</i> a message is risky, and what to do next (call <b>1930</b>)<span class="cite">[6]</span>, is more likely to stop<span class="cite">[10]</span>.</li>
    </ul>
   </div></section>
 
@@ -193,7 +193,7 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
   <section><h2>Literature Survey</h2><div class="body">
    <table>
     <tr><th>Work</th><th>What it shows</th><th>Limit for our problem</th></tr>
-    <tr><td class="k">Almeida et al., 2011<span class="cite">[2]</span></td><td>Public SMS Spam Collection (5,574 messages, 13.4% spam); SVM was the best baseline.</td><td>English spam vs. normal text, not India-specific fraud scripts.</td></tr>
+    <tr><td class="k">Almeida et al., 2011<span class="cite">[2]</span></td><td>Public SMS Spam Collection (5,574 messages, 13.4% spam); SVM was the best baseline<span class="cite">[11]–[13]</span>.</td><td>English spam vs. normal text, not India-specific fraud scripts.</td></tr>
     <tr><td class="k">Khonji et al., 2013<span class="cite">[3]</span></td><td>Survey of phishing detection and mitigation techniques.</td><td>Phishing in email and on web pages; not on-phone, explained verdicts.</td></tr>
     <tr><td class="k">Reputation services<span class="cite">[4]</span></td><td>VirusTotal and Google Safe Browsing flag known bad links and files.</td><td>Match known threats; a brand-new scam text may not be listed yet.</td></tr>
    </table>
@@ -273,7 +273,14 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
      <p>[3] M. Khonji, Y. Iraqi, A. Jones, “Phishing detection: a literature survey,” IEEE Commun. Surveys &amp; Tutorials, 15(4), 2013, pp. 2091–2121.</p>
      <p>[4] VirusTotal API v3 and Google Safe Browsing API documentation.</p>
      <p>[5] Digital Personal Data Protection Act, 2023 (India).</p>
-     <p>[6] National Cybercrime Reporting Portal, cybercrime.gov.in; helpline 1930 (I4C, MHA).</p></div>
+     <p>[6] National Cybercrime Reporting Portal, cybercrime.gov.in; helpline 1930 (I4C, MHA).</p>
+     <p>[7] F. Stajano and P. Wilson, “Understanding scam victims: seven principles for systems security,” Commun. ACM, 54(3), 2011, pp. 70–75.</p>
+     <p>[8] M. Whitty, “The scammers persuasive techniques model,” British J. of Criminology, 53(4), 2013, pp. 665–684.</p>
+     <p>[9] S. Sheng et al., “Who falls for phish? A demographic analysis of phishing susceptibility and effectiveness of interventions,” ACM CHI, 2010, pp. 373–382.</p>
+     <p>[10] S. Egelman, L. F. Cranor, J. Hong, “You’ve been warned: an empirical study of the effectiveness of web browser phishing warnings,” ACM CHI, 2008, pp. 1065–1074.</p>
+     <p>[11] M. Sahami et al., “A Bayesian approach to filtering junk e-mail,” AAAI-98 Workshop on Learning for Text Categorization, 1998.</p>
+     <p>[12] T. Joachims, “Text categorization with support vector machines: learning with many relevant features,” ECML, 1998, pp. 137–142.</p>
+     <p>[13] F. Sebastiani, “Machine learning in automated text categorization,” ACM Computing Surveys, 34(1), 2002, pp. 1–47.</p></div>
   </div>
 </div>
 </div></body></html>"""
