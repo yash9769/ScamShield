@@ -6,6 +6,8 @@ import 'dart:io' if (dart.library.html) 'dart:html';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'sms_screening_service.dart';
+
 class PermissionService {
   static const String _permissionsGrantedKey =
       'scamshield_all_permissions_granted';
@@ -63,5 +65,24 @@ class PermissionService {
 
     await prefs.setBool(_permissionsGrantedKey, true);
     return true;
+  }
+
+  static const String _smsAskedKey = 'scamshield_sms_permission_asked';
+
+  /// Asks, once, for what automatic SMS checking needs, so the person sets
+  /// everything up at the start instead of hunting through Settings later:
+  /// notifications (to show the alert) and the SMS-received permission.
+  /// If SMS is granted, automatic checking is switched on. Declining is fine:
+  /// the app works without it and the switch stays in Profile.
+  static Future<void> requestSmsSetupOnce() async {
+    if (kIsWeb) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_smsAskedKey) == true) return;
+    try {
+      if (!Platform.isAndroid) return;
+      await prefs.setBool(_smsAskedKey, true); // ask only once, even if declined
+      await Permission.notification.request();
+      await SmsScreeningService.requestPermissionAndEnable();
+    } catch (_) {}
   }
 }

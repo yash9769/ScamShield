@@ -80,6 +80,7 @@ void main() async {
     // Only request permissions on mobile platforms
     if (!kIsWeb) {
       await PermissionService.requestAllPermissionsOnce();
+      await PermissionService.requestSmsSetupOnce();
     }
 
     // Best-effort non-blocking operations that can fail gracefully
