@@ -36,16 +36,16 @@ class _SmsAccessGuideSheet extends StatelessWidget {
   const _SmsAccessGuideSheet();
 
   static const _steps = <String>[
-    'Tap Open app settings below (App info opens).',
-    'Tap the three-dot menu at the top right, then Allow restricted settings.',
+    'Tap Open app settings below.',
+    'Three-dot menu (top right) → Allow restricted settings.',
     'Confirm with your PIN or fingerprint.',
-    'Go to Permissions → SMS → Allow. Come back and tap "I allowed it".',
+    'Permissions → SMS → Allow, then return.',
   ];
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -71,49 +71,57 @@ class _SmsAccessGuideSheet extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           const Text(
-            'Android blocks SMS access for apps installed from a file. '
-            'It only takes a few taps to allow it, and you do it once.',
+            'Android blocks SMS for sideloaded apps.',
             style: TextStyle(color: AppColors.textSecondary, height: 1.4),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           const SmsGuideAnimation(),
-          const SizedBox(height: 16),
-          for (var i = 0; i < _steps.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
+          const SizedBox(height: 12),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 22,
-                    height: 22,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(
-                      color: AppColors.primary,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      '${i + 1}',
-                      style: const TextStyle(
-                        color: AppColors.onPrimary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                  for (var i = 0; i < _steps.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 22,
+                            height: 22,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(
+                              color: AppColors.primary,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              '${i + 1}',
+                              style: const TextStyle(
+                                color: AppColors.onPrimary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              _steps[i],
+                              style: const TextStyle(
+                                color: AppColors.textPrimary,
+                                height: 1.35,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      _steps[i],
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        height: 1.35,
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
+          ),
           const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
@@ -148,7 +156,11 @@ class _SmsAccessGuideSheet extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _Scene {
-  const _Scene({required this.caption, required this.focus, required this.zoom});
+  const _Scene({
+    required this.caption,
+    required this.focus,
+    required this.zoom,
+  });
   final String caption;
   final Alignment focus; // where the camera pushes in
   final double zoom; // final scale of the push-in
@@ -200,8 +212,9 @@ class _SmsGuideAnimationState extends State<SmsGuideAnimation>
 
   @override
   Widget build(BuildContext context) {
+    final h = (MediaQuery.sizeOf(context).height * 0.3).clamp(180.0, 260.0);
     return Container(
-      height: 300,
+      height: h,
       decoration: BoxDecoration(
         color: const Color(0xFF0F1E36),
         borderRadius: BorderRadius.circular(18),
@@ -214,8 +227,8 @@ class _SmsGuideAnimationState extends State<SmsGuideAnimation>
             final v = _c.value * _scenes.length;
             final i = v.floor().clamp(0, _scenes.length - 1);
             final t = v - i; // 0..1 inside this scene
-            final fade = (t / 0.12).clamp(0.0, 1.0) *
-                ((1 - t) / 0.12).clamp(0.0, 1.0);
+            final fade =
+                (t / 0.12).clamp(0.0, 1.0) * ((1 - t) / 0.12).clamp(0.0, 1.0);
             final scene = _scenes[i];
             final scale = 1 + (scene.zoom - 1) * Curves.easeInOut.transform(t);
             return Column(
@@ -229,7 +242,17 @@ class _SmsGuideAnimationState extends State<SmsGuideAnimation>
                           child: Transform.scale(
                             scale: scale,
                             alignment: scene.focus,
-                            child: _MockScreen(scene: i, t: t),
+                            child: Container(
+                              color: const Color(0xFF1E1E21),
+                              child: FittedBox(
+                                fit: BoxFit.contain,
+                                child: SizedBox(
+                                  width: 340,
+                                  height: 200,
+                                  child: _MockScreen(scene: i, t: t),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -237,7 +260,7 @@ class _SmsGuideAnimationState extends State<SmsGuideAnimation>
                   ),
                 ),
                 Container(
-                  height: 40,
+                  height: 34,
                   alignment: Alignment.center,
                   child: Opacity(
                     opacity: fade,
@@ -289,7 +312,7 @@ class _MockScreen extends StatelessWidget {
   }
 
   Widget _topBar({bool menuHighlighted = false}) => Padding(
-    padding: const EdgeInsets.fromLTRB(34, 30, 34, 6),
+    padding: const EdgeInsets.fromLTRB(34, 14, 34, 4),
     child: Row(
       children: [
         const Icon(Icons.arrow_back, color: _text, size: 18),
@@ -315,7 +338,7 @@ class _MockScreen extends StatelessWidget {
 
   Widget _row(String label, {Widget? trailing}) => Container(
     margin: const EdgeInsets.symmetric(horizontal: 34, vertical: 3),
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
     decoration: BoxDecoration(
       color: _card,
       borderRadius: BorderRadius.circular(10),
@@ -323,7 +346,10 @@ class _MockScreen extends StatelessWidget {
     child: Row(
       children: [
         Expanded(
-          child: Text(label, style: const TextStyle(color: _text, fontSize: 11)),
+          child: Text(
+            label,
+            style: const TextStyle(color: _text, fontSize: 11),
+          ),
         ),
         ?trailing,
       ],
@@ -353,7 +379,7 @@ class _MockScreen extends StatelessWidget {
               Column(children: [_topBar(), _header(), _row('Permissions')]),
               Positioned(
                 right: 34,
-                top: 58,
+                top: 40,
                 child: Opacity(
                   opacity: (t * 6).clamp(0.0, 1.0),
                   child: Container(
@@ -385,7 +411,7 @@ class _MockScreen extends StatelessWidget {
           color: _bg,
           alignment: Alignment.center,
           child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 44, vertical: 24),
+            margin: const EdgeInsets.symmetric(horizontal: 44, vertical: 10),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: _card,
