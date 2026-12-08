@@ -67,6 +67,10 @@ class PermissionService {
     return true;
   }
 
+  /// True when the first-launch SMS request was refused; the home screen then
+  /// shows the how-to-allow guide once and clears it.
+  static bool smsNeedsGuide = false;
+
   static const String _smsAskedKey = 'scamshield_sms_permission_asked';
 
   /// Asks, once, for what automatic SMS checking needs, so the person sets
@@ -82,7 +86,7 @@ class PermissionService {
       if (!Platform.isAndroid) return;
       await prefs.setBool(_smsAskedKey, true); // ask only once, even if declined
       await Permission.notification.request();
-      await SmsScreeningService.requestPermissionAndEnable();
+      smsNeedsGuide = !await SmsScreeningService.requestPermissionAndEnable();
     } catch (_) {}
   }
 }
