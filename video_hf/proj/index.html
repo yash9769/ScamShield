@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="assets/gsap.min.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0A1430; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="66.10" data-width="1920" data-height="1080">
+  <div id="hook" data-composition-id="hook" data-composition-src="compositions/hook.html" data-start="0.00" data-duration="6.2" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+  <div id="sms" data-composition-id="sms" data-composition-src="compositions/sms.html" data-start="5.85" data-duration="10.5" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+  <div id="gap" data-composition-id="gap" data-composition-src="compositions/gap.html" data-start="16.00" data-duration="7.6" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+  <div id="pivot" data-composition-id="pivot" data-composition-src="compositions/pivot.html" data-start="23.25" data-duration="3.6" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+  <div id="solve" data-composition-id="solve" data-composition-src="compositions/solve.html" data-start="26.50" data-duration="11.0" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+  <div id="more" data-composition-id="more" data-composition-src="compositions/more.html" data-start="37.15" data-duration="8.4" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+  <div id="how" data-composition-id="how" data-composition-src="compositions/how.html" data-start="45.20" data-duration="8.6" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+  <div id="proof" data-composition-id="proof" data-composition-src="compositions/proof.html" data-start="53.45" data-duration="7.6" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+  <div id="end" data-composition-id="end" data-composition-src="compositions/end.html" data-start="60.70" data-duration="5.4" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+  <audio id="sfx-whoosh-1" src="assets/audio/whoosh.wav" data-start="5.75" data-duration="0.7" data-track-index="3" data-volume="0.35"></audio>
+  <audio id="sfx-whoosh-2" src="assets/audio/whoosh.wav" data-start="15.90" data-duration="0.7" data-track-index="3" data-volume="0.35"></audio>
+  <audio id="sfx-whoosh-3" src="assets/audio/whoosh.wav" data-start="23.15" data-duration="0.7" data-track-index="3" data-volume="0.35"></audio>
+  <audio id="sfx-whoosh-4" src="assets/audio/whoosh.wav" data-start="26.40" data-duration="0.7" data-track-index="3" data-volume="0.35"></audio>
+  <audio id="sfx-whoosh-5" src="assets/audio/whoosh.wav" data-start="37.05" data-duration="0.7" data-track-index="3" data-volume="0.35"></audio>
+  <audio id="sfx-whoosh-6" src="assets/audio/whoosh.wav" data-start="45.10" data-duration="0.7" data-track-index="3" data-volume="0.35"></audio>
+  <audio id="sfx-whoosh-7" src="assets/audio/whoosh.wav" data-start="53.35" data-duration="0.7" data-track-index="3" data-volume="0.35"></audio>
+  <audio id="sfx-whoosh-8" src="assets/audio/whoosh.wav" data-start="60.60" data-duration="0.7" data-track-index="3" data-volume="0.35"></audio>
+  <audio id="sfx-click" src="assets/audio/click.wav" data-start="29.70" data-duration="0.06" data-track-index="4" data-volume="0.8"></audio>
+  <audio id="sfx-tick-0" src="assets/audio/tick.wav" data-start="11.05" data-duration="0.05" data-track-index="5" data-volume="0.6"></audio>
+  <audio id="sfx-tick-1" src="assets/audio/tick.wav" data-start="12.45" data-duration="0.05" data-track-index="5" data-volume="0.6"></audio>
+  <audio id="sfx-tick-2" src="assets/audio/tick.wav" data-start="13.85" data-duration="0.05" data-track-index="5" data-volume="0.6"></audio>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

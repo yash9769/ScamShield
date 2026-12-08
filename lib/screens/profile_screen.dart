@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../theme.dart';
 import '../widgets/motion.dart';
+import '../widgets/sms_access_guide.dart';
 import '../services/user_profile_service.dart';
 import '../services/settings_service.dart';
 import '../services/auth_service.dart';
@@ -222,7 +223,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
     if (proceed != true || !mounted) return;
-    final ok = await SmsScreeningService.requestPermissionAndEnable();
+    var ok = await SmsScreeningService.requestPermissionAndEnable();
+    if (!ok && mounted) {
+      // Usually Android's "restricted settings" block on sideloaded apps:
+      // show how to lift it, then try again if they say they did.
+      final retry = await showSmsAccessGuide(context);
+      if (retry) ok = await SmsScreeningService.requestPermissionAndEnable();
+    }
     if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

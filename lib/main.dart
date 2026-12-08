@@ -13,6 +13,7 @@ import 'services/backend_config.dart';
 import 'services/verdict_feedback_service.dart';
 import 'services/user_profile_service.dart';
 import 'services/permission_service.dart';
+import 'widgets/sms_access_guide.dart';
 import 'services/settings_service.dart';
 import 'services/auth_service.dart';
 import 'services/consent_service.dart';
@@ -80,6 +81,7 @@ void main() async {
     // Only request permissions on mobile platforms
     if (!kIsWeb) {
       await PermissionService.requestAllPermissionsOnce();
+      await PermissionService.requestSmsSetupOnce();
     }
 
     // Best-effort non-blocking operations that can fail gracefully
@@ -296,10 +298,24 @@ class _MainNavigationState extends State<MainNavigation>
     WidgetsBinding.instance.addObserver(this);
     _checkClipboard();
     _handleWidgetLaunch();
+    _showSmsGuideIfNeeded();
     ShareIntentService.init();
     ShareIntentService.pending.addListener(_onSharedContent);
     _checkWatchedBreaches();
     _syncIfSignedIn();
+  }
+
+  /// If the first-launch SMS request was refused (typically Android's
+  /// restricted-settings block on sideloaded apps), show how to allow it.
+  void _showSmsGuideIfNeeded() {
+    if (!PermissionService.smsNeedsGuide) return;
+    PermissionService.smsNeedsGuide = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      if (await showSmsAccessGuide(context)) {
+        await SmsScreeningService.requestPermissionAndEnable();
+      }
+    });
   }
 
   /// Sends the user straight to the Scan tab when they arrived by tapping the

@@ -238,11 +238,7 @@ class _ScanScreenState extends State<ScanScreen>
 
     // A failed upload says nothing about the file, so don't file it in
     // history as if it had been checked.
-    final failed =
-        result.reasons.isNotEmpty &&
-        (result.reasons.first.label == ApiService.voiceFailedLabel ||
-            result.reasons.first.label == ApiService.imageFailedLabel ||
-            result.reasons.first.label == 'Analysis Unavailable');
+    final failed = _isFailedResult(result);
     if (!failed) {
       try {
         final record = ScanRecord.fromAnalysisResult(
@@ -867,8 +863,50 @@ class _ScanScreenState extends State<ScanScreen>
   /// The verdict's colour, icon and wording come from the shared kit
   /// (verdictStyleFor), so this card, History, Home and Simple Mode cannot
   /// describe the same result differently.
+  /// True for the placeholder result an upload that could not be analysed
+  /// turns into. It carries no verdict, so it is shown as "couldn't check",
+  /// never as a (misleading) caution with a score of 0.
+  static bool _isFailedResult(AnalysisResult r) =>
+      _isFailedUpload(r) ||
+      (r.reasons.isNotEmpty && r.reasons.first.label == 'Analysis Unavailable');
+
+  /// Only image/voice uploads that were never analysed get the dedicated card;
+  /// a text scan that fell back to the on-device engine still has a real
+  /// verdict to show.
+  static bool _isFailedUpload(AnalysisResult r) =>
+      r.reasons.isNotEmpty &&
+      (r.reasons.first.label == ApiService.voiceFailedLabel ||
+          r.reasons.first.label == ApiService.imageFailedLabel);
+
+  Widget _buildCouldNotCheckCard(AnalysisResult r) {
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.help_outline_rounded,
+            size: 32,
+            color: AppColors.textSecondary,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text("Couldn't check this", style: AppText.heading),
+          const SizedBox(height: AppSpacing.sm),
+          Text(r.reasons.first.description, style: AppText.body),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'Nothing was analysed, so this is not a verdict of safety. '
+            'Try again in a minute, or paste the message text instead.',
+            style: AppText.secondary,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildResultCard() {
     final r = _result!;
+    if (_isFailedUpload(r)) return _buildCouldNotCheckCard(r);
     final key = r.classification.name;
     final v = verdictStyleFor(key);
     final english = LocalizationService.language.value == 'en';
