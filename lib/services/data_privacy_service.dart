@@ -234,7 +234,7 @@ class DataPrivacyService {
     await deleteAllScanAndVaultData();
     await AuthService.deleteAccount();
     await _preferencesRepository.resetToDefaults();
-    await SmsScreeningService.disable();
+    await SmsScreeningService.disable(byUser: true);
     await CallScreeningService.disable();
 
     try {

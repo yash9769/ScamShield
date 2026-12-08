@@ -407,6 +407,8 @@ class _MainNavigationState extends State<MainNavigation>
       _checkClipboard();
       _checkWatchedBreaches();
       _syncIfSignedIn();
+      // Back from Android Settings: pick up an SMS permission just granted.
+      unawaited(SmsScreeningService.syncWithPermission());
     }
   }
 
