@@ -60,27 +60,47 @@ jobs:
         # variables > Actions > Variables). The app reads it as its server address.
         run: flutter build apk --release --dart-define=SCAMSHIELD_BACKEND_URL=${{ vars.SCAMSHIELD_BACKEND_URL || secrets.SCAMSHIELD_BACKEND_URL }}
 
+      # Every build gets its own name (a random word + the commit), so two
+      # APKs can never be mistaken for each other and nothing is overwritten.
+      - name: Name this build
+        id: name
+        run: |
+          words=(amber basil cobalt dune ember fjord garnet harbor indigo jasper kestrel lotus maple nimbus onyx pebble quartz raven saffron tundra umber velvet willow zephyr)
+          WORD=${words[$RANDOM % ${#words[@]}]}
+          SHA=${GITHUB_SHA::7}
+          NAME="ScamShield-${WORD}-${SHA}"
+          cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/${NAME}.apk"
+          echo "word=${WORD}" >> "$GITHUB_OUTPUT"
+          echo "title=${WORD^}" >> "$GITHUB_OUTPUT"
+          echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
+          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+          echo "Build name: ${NAME}"
+
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ScamShield-Release-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: ${{ steps.name.outputs.name }}
+          path: build/app/outputs/flutter-apk/${{ steps.name.outputs.name }}.apk
           if-no-files-found: error
           retention-days: 14
 
+      # A separate release per build (never "latest"), published for pushes to
+      # V2-Final and for any manual run of this workflow.
       - name: Create GitHub Release with APK
-        if: github.ref == 'refs/heads/V2-Final' || github.ref == 'refs/heads/V2_Final'
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/V2-Final' || github.ref == 'refs/heads/V2_Final'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.0-final
-          name: "ScamShield V2.0 Final Release"
+          tag_name: apk-${{ steps.name.outputs.word }}-${{ steps.name.outputs.sha }}
+          target_commitish: ${{ github.sha }}
+          name: "ScamShield ${{ steps.name.outputs.title }} (${{ steps.name.outputs.sha }})"
           body: |
-            ## ScamShield V2 Final Android APK
-            
+            ## ScamShield Android APK: ${{ steps.name.outputs.title }}
+
             - **Branch:** ${{ github.ref_name }}
             - **Commit:** ${{ github.sha }}
-            - Download `app-release.apk` below and install directly on your Android device.
-          files: build/app/outputs/flutter-apk/app-release.apk
+            - Download `${{ steps.name.outputs.name }}.apk` below and install it on your Android device.
+          files: build/app/outputs/flutter-apk/${{ steps.name.outputs.name }}.apk
+          make_latest: false
           draft: false
           prerelease: false
         env:
