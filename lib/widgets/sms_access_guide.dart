@@ -37,7 +37,7 @@ class _SmsAccessGuideSheet extends StatelessWidget {
 
   static const _steps = <String>[
     'Tap Open app settings below (App info opens).',
-    'Tap the ⋮ menu at the top right, then Allow restricted settings.',
+    'Tap the three-dot menu at the top right, then Allow restricted settings.',
     'Confirm with your PIN or fingerprint.',
     'Go to Permissions → SMS → Allow. Come back and tap "I allowed it".',
   ];
@@ -165,14 +165,14 @@ class _SmsGuideAnimationState extends State<SmsGuideAnimation>
     with SingleTickerProviderStateMixin {
   static const _scenes = <_Scene>[
     _Scene(
-      caption: '1  App info: tap the ⋮ menu',
-      focus: Alignment(0.95, -0.95),
-      zoom: 1.9,
+      caption: '1  App info: tap the three dots',
+      focus: Alignment(0.9, -0.9),
+      zoom: 1.45,
     ),
     _Scene(
       caption: '2  Tap "Allow restricted settings"',
-      focus: Alignment(0.95, -0.7),
-      zoom: 1.8,
+      focus: Alignment(0.9, -0.8),
+      zoom: 1.4,
     ),
     _Scene(
       caption: '3  Confirm with PIN or fingerprint',
@@ -181,8 +181,8 @@ class _SmsGuideAnimationState extends State<SmsGuideAnimation>
     ),
     _Scene(
       caption: '4  Permissions → SMS → Allow',
-      focus: Alignment(0.9, -0.1),
-      zoom: 1.7,
+      focus: Alignment(0.7, -0.5),
+      zoom: 1.35,
     ),
   ];
 
@@ -371,7 +371,7 @@ class _MockScreen extends StatelessWidget {
                         ),
                         child: Text(
                           'Allow restricted settings',
-                          style: TextStyle(color: _text, fontSize: 11),
+                          style: TextStyle(color: _text, fontSize: 9),
                         ),
                       ),
                     ),
