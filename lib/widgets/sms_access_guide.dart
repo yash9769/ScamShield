@@ -39,7 +39,7 @@ class _SmsAccessGuideSheet extends StatelessWidget {
     'Tap Open app settings below.',
     'Three-dot menu (top right) → Allow restricted settings.',
     'Confirm with your PIN or fingerprint.',
-    'Permissions → SMS → Allow, then return.',
+    'Permissions → SMS → Allow.',
   ];
 
   @override
