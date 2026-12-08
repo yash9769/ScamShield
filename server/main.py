@@ -1675,6 +1675,12 @@ async def analyze_voice(request: Request, file: UploadFile = File(...)):
     return result
 
 _ocr_languages: Optional[str] = None
+OCR_MAX_SIDE = 1600  # phone screenshots are ~2400 px tall; text stays legible at this size
+
+
+class OCRTimeout(RuntimeError):
+    """Tesseract was installed but did not finish in time (slow shared CPU)."""
+
 
 def _ocr_image_bytes(contents: bytes) -> str:
     """Reads the text in a screenshot with Tesseract. Blocking, so callers run
@@ -1691,13 +1697,24 @@ def _ocr_image_bytes(contents: bytes) -> str:
         image.load()
     except Exception:
         raise ValueError("not a readable image")
+    # A full-size phone screenshot can take tens of seconds on a small shared
+    # CPU and was timing out; at 1600 px / greyscale it reads the same text in
+    # a fraction of the time.
+    try:
+        if max(image.size) > OCR_MAX_SIDE:
+            image.thumbnail((OCR_MAX_SIDE, OCR_MAX_SIDE))
+        image = image.convert("L")
+    except Exception:
+        raise ValueError("not a readable image")
     try:
         if _ocr_languages is None:
             available = set(pytesseract.get_languages(config=""))
             wanted = [l for l in ("eng", "hin") if l in available]
             _ocr_languages = "+".join(wanted) or "eng"
-        return pytesseract.image_to_string(image.convert("RGB"), lang=_ocr_languages, timeout=40)
+        return pytesseract.image_to_string(image, lang=_ocr_languages, timeout=40)
     except (pytesseract.TesseractNotFoundError, RuntimeError) as e:
+        if "timeout" in str(e).lower():
+            raise OCRTimeout(str(e))
         raise RuntimeError(str(e))
 
 @app.post("/analyze-image", response_model=AnalysisResult)
@@ -1713,6 +1730,9 @@ async def analyze_image(request: Request, file: UploadFile = File(...)):
         extracted = await asyncio.to_thread(_ocr_image_bytes, contents)
     except ValueError:
         raise HTTPException(400, "This file is not a readable image.")
+    except OCRTimeout as e:
+        logger.warning(f"OCR timed out: {str(e)[:160]}")
+        raise HTTPException(503, "Reading this picture took too long. Try again in a minute, or crop the screenshot to just the message.")
     except RuntimeError as e:
         logger.warning(f"OCR unavailable: {str(e)[:160]}")
         raise HTTPException(503, "Text recognition is not available on this server right now.")
