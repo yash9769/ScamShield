@@ -11,7 +11,7 @@ from qrcode.image.svg import SvgPathImage
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # ── Fill these in ────────────────────────────────────────────────────────────
-TEAM = {"slot": ""}  # Rules 13.1.v: show ONLY the Slot Number, no names/guide/college.
+TEAM = {"slot": "S1051235"}  # Rules 13.1.v: show ONLY the Slot Number, no names/guide/college.
 # ─────────────────────────────────────────────────────────────────────────────
 
 def b64(path):

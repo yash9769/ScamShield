@@ -14,7 +14,7 @@ from lxml import etree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "poster", "assets")
-SLOT = "______"            # <- put the allotted Slot Number here
+SLOT = "S1051235"            # <- put the allotted Slot Number here
 FONT = "Arial"
 NAVY, BLUE, TEXT, MUTE = "0F1F3D", "1E45B4", "16213A", "55627A"
 LIGHT, LINE = "EEF2FB", "C9D3EA"
