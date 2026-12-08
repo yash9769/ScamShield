@@ -166,23 +166,23 @@ class _SmsGuideAnimationState extends State<SmsGuideAnimation>
   static const _scenes = <_Scene>[
     _Scene(
       caption: '1  App info: tap the three dots',
-      focus: Alignment(0.9, -0.9),
-      zoom: 1.45,
+      focus: Alignment.center,
+      zoom: 1.15,
     ),
     _Scene(
       caption: '2  Tap "Allow restricted settings"',
-      focus: Alignment(0.9, -0.8),
-      zoom: 1.4,
+      focus: Alignment.center,
+      zoom: 1.15,
     ),
     _Scene(
       caption: '3  Confirm with PIN or fingerprint',
       focus: Alignment.center,
-      zoom: 1.3,
+      zoom: 1.2,
     ),
     _Scene(
       caption: '4  Permissions → SMS → Allow',
-      focus: Alignment(0.7, -0.5),
-      zoom: 1.35,
+      focus: Alignment.center,
+      zoom: 1.15,
     ),
   ];
 
@@ -224,8 +224,7 @@ class _SmsGuideAnimationState extends State<SmsGuideAnimation>
                   child: Opacity(
                     opacity: fade,
                     child: Center(
-                      child: AspectRatio(
-                        aspectRatio: 9 / 15,
+                      child: SizedBox.expand(
                         child: ClipRect(
                           child: Transform.scale(
                             scale: scale,
@@ -290,7 +289,7 @@ class _MockScreen extends StatelessWidget {
   }
 
   Widget _topBar({bool menuHighlighted = false}) => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 10, 8, 6),
+    padding: const EdgeInsets.fromLTRB(34, 30, 34, 6),
     child: Row(
       children: [
         const Icon(Icons.arrow_back, color: _text, size: 18),
@@ -315,7 +314,7 @@ class _MockScreen extends StatelessWidget {
   );
 
   Widget _row(String label, {Widget? trailing}) => Container(
-    margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+    margin: const EdgeInsets.symmetric(horizontal: 34, vertical: 3),
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
     decoration: BoxDecoration(
       color: _card,
@@ -353,8 +352,8 @@ class _MockScreen extends StatelessWidget {
             children: [
               Column(children: [_topBar(), _header(), _row('Permissions')]),
               Positioned(
-                right: 8,
-                top: 34,
+                right: 34,
+                top: 58,
                 child: Opacity(
                   opacity: (t * 6).clamp(0.0, 1.0),
                   child: Container(
@@ -386,7 +385,7 @@ class _MockScreen extends StatelessWidget {
           color: _bg,
           alignment: Alignment.center,
           child: Container(
-            margin: const EdgeInsets.all(16),
+            margin: const EdgeInsets.symmetric(horizontal: 44, vertical: 24),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: _card,
