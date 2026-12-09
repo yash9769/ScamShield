@@ -27,6 +27,13 @@ Future<void> _wait(WidgetTester t, {int n = 30}) async {
   }
 }
 
+/// Waits (up to ~30 s) until [finder] matches; a slow CI machine needs longer.
+Future<void> _until(WidgetTester t, Finder finder) async {
+  for (var i = 0; i < 100 && finder.evaluate().isEmpty; i++) {
+    await _wait(t, n: 1);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -70,7 +77,7 @@ void main() {
     expect(find.text('Scam-style number'), findsOneWidget);
     expect(find.text('Normal number'), findsOneWidget);
     await t.tap(find.text('Scam-style number'));
-    await _wait(t, n: 15);
+    await _until(t, find.text('Be careful'));
     expect(find.text('Be careful'), findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());
     await t.pump(const Duration(seconds: 15));
@@ -102,7 +109,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
       await t.tap(find.text(label));
       await t.pump();
-      await _wait(t, n: 60);
+      await _until(t, find.text('Scanned file'));
       expect(find.text('Scanned file'), findsOneWidget);
       expect(find.text(expected), findsWidgets);
       await t.pumpWidget(const SizedBox.shrink());
@@ -118,7 +125,7 @@ void main() {
     await t.pumpWidget(_app(ScanScreen(initialTab: 0)));
     await t.pump(const Duration(milliseconds: 300));
     await t.tap(find.text('Scam example'));
-    await _wait(t, n: 20);
+    await _until(t, find.text('This is a scam'));
     expect(find.text('This is a scam'), findsWidgets);
     expect(find.textContaining('already pay money or share a code'), findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());
