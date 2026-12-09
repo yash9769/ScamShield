@@ -1320,6 +1320,10 @@ def _is_android_package(contents: bytes) -> bool:
         return False
 
 
+# Longest the optional online lookups may take, all together, before a scan
+# answers without them.
+ONLINE_CHECK_BUDGET = float(os.getenv("ONLINE_CHECK_BUDGET", "8"))
+
 async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
     with open(apk_path, "rb") as f:
         raw = f.read()
@@ -1413,7 +1417,7 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
     rules = get_yara_rules()
     if rules:
         try:
-            matches = await asyncio.to_thread(rules.match, data=blob, timeout=60)
+            matches = await asyncio.to_thread(rules.match, data=blob, timeout=20)
             yara_matches = [m.rule for m in matches]
         except Exception as e:
             logger.warning(f"YARA error: {e}")
@@ -1422,50 +1426,60 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
         risk_factors.append(f"YARA malware signatures: {', '.join(yara_matches)}."); score += pts
         risk_breakdown.append({"factor": f"YARA signatures matched: {', '.join(yara_matches)}", "points": pts, "category": "yara"})
 
-    # 6. VirusTotal hash lookup (real key)
-    vt_result = await vt_lookup_hash(sha256)
+    # 6-8. Online lookups (VirusTotal, Safe Browsing, domain history) are
+    # independent, so they run together under one shared time budget instead of
+    # one after another. A slow or unreachable service used to add up to ~30 s
+    # to every scan; now it costs at most ONLINE_CHECK_BUDGET seconds and is
+    # reported as "not checked" rather than holding the answer back.
+    hostnames: List[str] = []
+    seen_hosts = set()
+    for u in urls[:10]:
+        try:
+            host = urlparse(u if "://" in u else f"http://{u}").hostname
+        except ValueError:
+            host = None
+        if host and host not in seen_hosts and DOMAIN_RE.fullmatch(host):
+            seen_hosts.add(host)
+            hostnames.append(host)
+        if len(hostnames) >= 3:
+            break
+
+    async def _budgeted(coro, fallback):
+        try:
+            return await asyncio.wait_for(coro, timeout=ONLINE_CHECK_BUDGET)
+        except Exception as e:
+            logger.warning(f"Online check skipped: {type(e).__name__}")
+            return fallback
+
+    vt_fallback = {"malicious": 0, "suspicious": 0, "checked": False, "note": "VirusTotal did not answer in time."}
+    gsb_fallback = [{"url": u, "malicious": False, "note": "Safe Browsing did not answer in time.", "checked": False} for u in urls[:10]]
+    vt_result, gsb_results, domain_intel_results = await asyncio.gather(
+        _budgeted(vt_lookup_hash(sha256), vt_fallback),
+        _budgeted(gsb_lookup_urls(urls[:10]), gsb_fallback) if urls else asyncio.sleep(0, result=[]),
+        _budgeted(asyncio.gather(*(domain_intel(h) for h in hostnames)), []) if hostnames else asyncio.sleep(0, result=[]),
+    )
+    domain_intel_results = list(domain_intel_results)
+
     if vt_result.get("malicious", 0) > 0:
         pts = min(vt_result["malicious"] * 5, 40)
         risk_factors.append(f"VirusTotal: {vt_result['malicious']} vendor(s) flagged as malicious.")
         score += pts
         risk_breakdown.append({"factor": f"VirusTotal: {vt_result['malicious']} malicious detections", "points": pts, "category": "virustotal"})
 
-    # 7. Google Safe Browsing on embedded URLs (real key)
-    gsb_results: List[dict] = []
-    if urls:
-        gsb_results = await gsb_lookup_urls(urls[:10])
-        gsb_flagged = [r for r in gsb_results if r.get("malicious")]
-        if gsb_flagged:
-            pts = min(len(gsb_flagged) * 15, 40)
-            risk_factors.append(f"Google Safe Browsing: {len(gsb_flagged)} embedded URL(s) flagged as dangerous.")
-            score += pts
-            risk_breakdown.append({"factor": f"Safe Browsing: {len(gsb_flagged)} dangerous URL(s)", "points": pts, "category": "safe_browsing"})
+    gsb_flagged = [r for r in gsb_results if r.get("malicious")]
+    if gsb_flagged:
+        pts = min(len(gsb_flagged) * 15, 40)
+        risk_factors.append(f"Google Safe Browsing: {len(gsb_flagged)} embedded URL(s) flagged as dangerous.")
+        score += pts
+        risk_breakdown.append({"factor": f"Safe Browsing: {len(gsb_flagged)} dangerous URL(s)", "points": pts, "category": "safe_browsing"})
 
-    # 8. Domain intelligence on embedded URLs — free, keyless (crt.sh + RDAP).
-    # Capped at 3 unique hostnames to bound scan latency.
-    domain_intel_results: List[dict] = []
-    if urls:
-        hostnames: List[str] = []
-        seen_hosts = set()
-        for u in urls[:10]:
-            try:
-                host = urlparse(u if "://" in u else f"http://{u}").hostname
-            except ValueError:
-                host = None
-            if host and host not in seen_hosts and DOMAIN_RE.fullmatch(host):
-                seen_hosts.add(host)
-                hostnames.append(host)
-            if len(hostnames) >= 3:
-                break
-        if hostnames:
-            domain_intel_results = list(await asyncio.gather(*(domain_intel(h) for h in hostnames)))
-            unproven = [d for d in domain_intel_results if d["newly_registered_or_unproven"]]
-            if unproven:
-                pts = min(len(unproven) * 10, 20)
-                names = ", ".join(d["domain"] for d in unproven)
-                risk_factors.append(f"Newly-registered or certificate-history-free domain(s): {names}.")
-                score += pts
-                risk_breakdown.append({"factor": f"Unproven domain(s): {names}", "points": pts, "category": "domain_intel"})
+    unproven = [d for d in domain_intel_results if d.get("newly_registered_or_unproven")]
+    if unproven:
+        pts = min(len(unproven) * 10, 20)
+        names = ", ".join(d["domain"] for d in unproven)
+        risk_factors.append(f"Newly-registered or certificate-history-free domain(s): {names}.")
+        score += pts
+        risk_breakdown.append({"factor": f"Unproven domain(s): {names}", "points": pts, "category": "domain_intel"})
 
     score = max(0, min(100, score))
     level = ("CRITICAL" if score >= 75 else "HIGH" if score >= 50 else "MEDIUM" if score >= 30 else "LOW")

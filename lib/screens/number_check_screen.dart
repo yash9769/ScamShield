@@ -16,6 +16,7 @@ import '../services/localization_service.dart';
 import '../services/phone_number_check.dart';
 import '../theme.dart';
 import '../widgets/ui_kit.dart';
+import '../widgets/paid_check_card.dart';
 
 String _t(String key) => LocalizationService.tr(key);
 
@@ -54,6 +55,11 @@ class _NumberCheckScreenState extends State<NumberCheckScreen> {
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  void _example(String number) {
+    _controller.text = number;
+    _check();
   }
 
   Future<void> _check() async {
@@ -183,6 +189,35 @@ class _NumberCheckScreenState extends State<NumberCheckScreen> {
             ),
             child: Text(_busy ? _t('sm_checking') : _t('nc_button')),
           ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _busy ? null : () => _example('+92 300 1234567'),
+                icon: const Icon(Icons.warning_amber_rounded, size: 18),
+                label: const Text('Scam-style number'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.danger,
+                  side: BorderSide(
+                    color: AppColors.danger.withValues(alpha: 0.7),
+                  ),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : () => _example('+91 98765 43210'),
+                icon: const Icon(Icons.verified_outlined, size: 18),
+                label: const Text('Normal number'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.success,
+                  side: BorderSide(
+                    color: AppColors.success.withValues(alpha: 0.7),
+                  ),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: AppSpacing.xl),
           if (_facts != null && !_busy && _reputation != null) _result(),
         ],
@@ -215,6 +250,12 @@ class _NumberCheckScreenState extends State<NumberCheckScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (reported) ...[
+          const PaidCheckCard(
+            question: 'Did this caller get money or a code from you?',
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
         if (level.isNotEmpty)
           VerdictPanel(
             level,

@@ -131,6 +131,50 @@ class _BreachScreenState extends State<BreachScreen>
     }
   }
 
+  /// A ready-made result for a demo: no typing, no network. It is labelled as
+  /// an example in the result so nobody mistakes it for a real lookup.
+  void _showExample({required bool exposed}) {
+    final email = exposed ? 'example.exposed@email.com' : 'example.safe@email.com';
+    _emailController.text = email;
+    final result = BreachCheckResult(
+      email: email,
+      exposed: exposed,
+      breachCount: exposed ? 3 : 0,
+      breaches: exposed
+          ? const [
+              BackendBreachInfo(
+                name: 'Adobe',
+                domain: 'adobe.com',
+                date: '2013-10-04',
+                dataClasses: ['Email addresses', 'Password hints', 'Passwords'],
+              ),
+              BackendBreachInfo(
+                name: 'LinkedIn',
+                domain: 'linkedin.com',
+                date: '2012-05-05',
+                dataClasses: ['Email addresses', 'Passwords'],
+              ),
+              BackendBreachInfo(
+                name: 'Canva',
+                domain: 'canva.com',
+                date: '2019-05-24',
+                dataClasses: ['Email addresses', 'Names', 'Passwords'],
+              ),
+            ]
+          : const [],
+      source: 'Example (not a real lookup)',
+      checkedAt: DateTime.now().toUtc().toIso8601String(),
+    );
+    setState(() {
+      _isCheckingEmail = false;
+      _emailError = '';
+      _checkedEmail = email;
+      _emailResult = result;
+      _isWatched = false;
+      _checkStatus = exposed ? 'success_exposed' : 'success_no_exposure';
+    });
+  }
+
   String _formatCheckedAt(String? checkedAt) {
     if (checkedAt == null || checkedAt.length < 10) return 'recent';
     return checkedAt.substring(0, 10);
@@ -622,6 +666,39 @@ class _BreachScreenState extends State<BreachScreen>
                         _isCheckingEmail ? 'Checking…' : 'Check email',
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _isCheckingEmail
+                            ? null
+                            : () => _showExample(exposed: true),
+                        icon: const Icon(Icons.warning_amber_rounded, size: 18),
+                        label: const Text('Exposed example'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.danger,
+                          side: BorderSide(
+                            color: AppColors.danger.withValues(alpha: 0.7),
+                          ),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _isCheckingEmail
+                            ? null
+                            : () => _showExample(exposed: false),
+                        icon: const Icon(Icons.verified_outlined, size: 18),
+                        label: const Text('Safe example'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.success,
+                          side: BorderSide(
+                            color: AppColors.success.withValues(alpha: 0.7),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

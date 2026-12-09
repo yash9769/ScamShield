@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
+import '../services/backend_config.dart';
 import '../services/apk_analyzer_service.dart' show ApkScanException;
 import '../services/apk_report_text.dart';
 import '../services/scanner_service.dart';
@@ -10,6 +14,7 @@ import '../data/repositories/scan_repository.dart';
 import '../data/models/scan_record.dart';
 import '../theme.dart';
 import '../widgets/ui_kit.dart';
+import '../widgets/paid_check_card.dart';
 
 class ApkScanScreen extends StatefulWidget {
   const ApkScanScreen({
@@ -46,16 +51,66 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
 
   static const List<String> _scanStages = [
     'Reading the app file',
-    'Checking what it can do and its code (Androguard, YARA)',
-    'Looking it up against known malware',
+    'Checking what the app can do',
+    'Comparing it with known malware',
   ];
   int _currentStageIndex = 0;
+
+  // The server answers in one go, so the stages are paced on a timer: each
+  // lights up in turn, then the last one holds until the answer arrives. The
+  // list used to jump to stage 2 and sit there, which looked frozen.
+  Timer? _stageTimer;
+  bool _slow = false;
+
+  void _startStages() {
+    _stageTimer?.cancel();
+    _currentStageIndex = 0;
+    _slow = false;
+    var ticks = 0;
+    _stageTimer = Timer.periodic(const Duration(milliseconds: 900), (t) {
+      if (!mounted || !_isScanning) {
+        t.cancel();
+        return;
+      }
+      ticks++;
+      setState(() {
+        if (_currentStageIndex < _scanStages.length - 1) _currentStageIndex++;
+        // About 8 s in with no answer: the free server is probably waking.
+        if (ticks >= 9) _slow = true;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _stageTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Samples bundled with the app, so a demo can show a scam and a safe
+  /// result in seconds without hunting for an .apk on the phone.
+  Future<void> _scanSample(String asset, String name) async {
+    if (_isScanning) return;
+    final bytes = (await rootBundle.load(asset)).buffer.asUint8List();
+    Directory dir;
+    try {
+      dir = await getTemporaryDirectory();
+    } catch (_) {
+      dir = Directory.systemTemp; // no platform plugin (tests, desktop shells)
+    }
+    final file = await File('${dir.path}/$name').writeAsBytes(bytes, flush: true);
+    await _runScan(
+      PlatformFile(name: name, size: bytes.length, path: file.path),
+    );
+  }
 
   @override
   void initState() {
     super.initState();
     _report = widget.initialReport;
     _fileName = widget.initialFileName;
+    // Wake a sleeping server now, while the person chooses a file.
+    BackendConfig.warmUp();
     if (widget.pickOnOpen && _report == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _pickAndScanApk();
@@ -70,19 +125,28 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
       );
 
       if (result != null && result.files.single.path != null) {
+        await _runScan(result.files.single);
+      }
+    } catch (e) {
+      debugPrint('APK pick failed: $e');
+    }
+  }
+
+  Future<void> _runScan(PlatformFile picked) async {
+    try {
+      {
         // Capture this scan's ID before going async — prevents stale overwrites
         final thisScanId = ++_scanId;
 
         setState(() {
-          _fileName = result.files.single.name;
+          _fileName = picked.name;
           _isScanning = true;
           _error = null;
           _report = null;
-          _currentStageIndex = 0;
         });
+        _startStages();
 
-        setState(() => _currentStageIndex = 1);
-        final report = await _scannerService.scanApk(result.files.single);
+        final report = await _scannerService.scanApk(picked);
 
         // Discard result if a newer scan was started while this one was in flight
         if (thisScanId != _scanId) return;
@@ -115,14 +179,16 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
         } catch (_) {}
 
         if (mounted && thisScanId == _scanId) {
+          _stageTimer?.cancel();
           setState(() {
-            _currentStageIndex = 2;
+            _currentStageIndex = _scanStages.length;
             _report = report;
             _isScanning = false;
           });
         }
       }
     } catch (e) {
+      _stageTimer?.cancel();
       debugPrint('APK scan failed: $e');
       if (mounted) {
         setState(() {
@@ -169,7 +235,25 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(
+                begin: 0,
+                end: (_currentStageIndex + 1) / (_scanStages.length + 1),
+              ),
+              duration: const Duration(milliseconds: 700),
+              curve: Curves.easeInOutCubic,
+              builder: (_, v, _) => LinearProgressIndicator(
+                value: v,
+                minHeight: 6,
+                backgroundColor: AppColors.surfaceLight,
+                color: AppColors.primary,
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
           ...List.generate(_scanStages.length, (index) {
             final isCompleted = index < _currentStageIndex;
             final isCurrent = index == _currentStageIndex;
@@ -224,6 +308,24 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
               ),
             );
           }),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 350),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _slow
+                ? const Padding(
+                    padding: EdgeInsets.only(top: 4),
+                    child: Text(
+                      'Still working. The server may be waking up, which can '
+                      'take up to a minute the first time.',
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 13,
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
         ],
       ),
     );
@@ -271,13 +373,23 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
   Widget _buildBody() {
     if (_report != null && !_isScanning) {
       return SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildScannedFileHeader(),
-            const SizedBox(height: 16),
-            _buildReportView(_report!),
-          ],
+        child: TweenAnimationBuilder<double>(
+          key: ValueKey(_scanId),
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 550),
+          curve: Curves.easeOutCubic,
+          builder: (_, v, child) => Opacity(
+            opacity: v,
+            child: Transform.translate(offset: Offset(0, 24 * (1 - v)), child: child),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildScannedFileHeader(),
+              const SizedBox(height: 16),
+              _buildReportView(_report!),
+            ],
+          ),
         ),
       );
     }
@@ -356,6 +468,47 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
               backgroundColor: AppColors.primary,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
             ),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'No file handy? Try a sample',
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _isScanning
+                    ? null
+                    : () => _scanSample(
+                        'assets/samples/sample_scam_app.apk',
+                        'sample_scam_app.apk',
+                      ),
+                icon: const Icon(Icons.warning_amber_rounded, size: 18),
+                label: const Text('Sample scam app'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.danger,
+                  side: const BorderSide(color: AppColors.danger),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: _isScanning
+                    ? null
+                    : () => _scanSample(
+                        'assets/samples/sample_safe_app.apk',
+                        'sample_safe_app.apk',
+                      ),
+                icon: const Icon(Icons.verified_outlined, size: 18),
+                label: const Text('Sample safe app'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.success,
+                  side: const BorderSide(color: AppColors.success),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -467,6 +620,13 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
       children: [
         _buildVerdictCard(score, level, report['scan_mode'] as String?, tone),
         const SizedBox(height: AppSpacing.xl),
+        if (level == 'CRITICAL' || level == 'HIGH') ...[
+          const PaidCheckCard(
+            question:
+                'Did you already install it, pay anyone or share a code or OTP?',
+          ),
+          const SizedBox(height: AppSpacing.xl),
+        ],
 
         AppSection(
           label: 'Why we say this',
