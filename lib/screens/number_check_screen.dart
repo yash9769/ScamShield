@@ -56,6 +56,11 @@ class _NumberCheckScreenState extends State<NumberCheckScreen> {
     super.dispose();
   }
 
+  void _example(String number) {
+    _controller.text = number;
+    _check();
+  }
+
   Future<void> _check() async {
     final facts = PhoneNumberCheck.analyze(_controller.text);
     if (!facts.isValid) {
@@ -182,6 +187,35 @@ class _NumberCheckScreenState extends State<NumberCheckScreen> {
               minimumSize: const Size.fromHeight(52),
             ),
             child: Text(_busy ? _t('sm_checking') : _t('nc_button')),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _busy ? null : () => _example('+92 300 1234567'),
+                icon: const Icon(Icons.warning_amber_rounded, size: 18),
+                label: const Text('Scam-style number'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.danger,
+                  side: BorderSide(
+                    color: AppColors.danger.withValues(alpha: 0.7),
+                  ),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : () => _example('+91 98765 43210'),
+                icon: const Icon(Icons.verified_outlined, size: 18),
+                label: const Text('Normal number'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.success,
+                  side: BorderSide(
+                    color: AppColors.success.withValues(alpha: 0.7),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.xl),
           if (_facts != null && !_busy && _reputation != null) _result(),

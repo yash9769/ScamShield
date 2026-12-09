@@ -789,6 +789,7 @@ class _ScanScreenState extends State<ScanScreen>
                         _pickImageFile,
                       ),
                     ],
+                    ..._exampleActions(),
                   ],
                 ),
               ),
@@ -805,6 +806,63 @@ class _ScanScreenState extends State<ScanScreen>
         ],
       ),
     );
+  }
+
+  /// One tap runs a ready-made scam or safe example for the open tab, so a
+  /// demo does not depend on typing, a file or a camera.
+  List<Widget> _exampleActions() {
+    final kind = switch (_activeTab) {
+      0 || 3 => ExampleKind.text,
+      1 => ExampleKind.link,
+      2 => ExampleKind.voice,
+      _ => null,
+    };
+    if (kind == null) return const [];
+    final list = ScanExamples.of(kind);
+    final scam = list.firstWhere((e) => e.expect == 'scam');
+    final safe = list.firstWhere((e) => e.expect == 'safe');
+    Widget chip(String label, IconData icon, Color color, ScanExample e) {
+      return Padding(
+        padding: const EdgeInsets.only(right: 8, top: 4),
+        child: OutlinedButton.icon(
+          onPressed: _isAnalyzing ? null : () => _tryExample(e),
+          icon: Icon(icon, size: 18),
+          label: Text(label),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: color,
+            side: BorderSide(color: color.withValues(alpha: 0.7)),
+            minimumSize: const Size(44, 40),
+          ),
+        ),
+      );
+    }
+
+    final tag = switch (_activeTab) {
+      2 => 'call',
+      3 => 'screenshot',
+      _ => '',
+    };
+    return [
+      chip(
+        tag.isEmpty ? 'Scam example' : 'Scam $tag example',
+        Icons.warning_amber_rounded,
+        AppColors.danger,
+        scam,
+      ),
+      chip(
+        tag.isEmpty ? 'Safe example' : 'Safe $tag example',
+        Icons.verified_outlined,
+        AppColors.success,
+        safe,
+      ),
+      if (_activeTab == 1)
+        chip(
+          'QR example',
+          Icons.qr_code_2_rounded,
+          AppColors.danger,
+          ScanExamples.of(ExampleKind.qr).firstWhere((e) => e.isScam),
+        ),
+    ];
   }
 
   Widget _inputAction(IconData icon, String label, VoidCallback onTap) {
@@ -1365,6 +1423,7 @@ class _ScanScreenState extends State<ScanScreen>
       0 => [ExampleKind.text],
       1 => [ExampleKind.link, ExampleKind.qr],
       2 => [ExampleKind.voice],
+      3 => [ExampleKind.text],
       _ => <ExampleKind>[],
     };
     if (kinds.isEmpty) return const SizedBox.shrink();
@@ -1372,6 +1431,7 @@ class _ScanScreenState extends State<ScanScreen>
     final label = switch (_activeTab) {
       0 => 'Not sure what to paste? Try an example',
       1 => 'Try an example link or QR code',
+      3 => 'No screenshot handy? Try the text a screenshot might hold',
       _ => 'Try an example of what a caller says',
     };
 
