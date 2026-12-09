@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
+import '../widgets/paid_check_card.dart';
 
 import '../services/osint_service.dart';
 import '../services/qr_content.dart';
@@ -181,6 +182,8 @@ class _QrResultScreenState extends State<QrResultScreen> {
                   'It has the signs of a fake website. Nothing has been opened '
                   'yet, and you can close this screen safely.',
             ),
+            const SizedBox(height: AppSpacing.lg),
+            const PaidCheckCard(),
             const SizedBox(height: AppSpacing.xxl),
           ] else if (c.warnings.any((w) => w.level == QrWarningLevel.caution)) ...[
             const VerdictPanel(

@@ -14,6 +14,7 @@ import '../data/repositories/scan_repository.dart';
 import '../data/models/scan_record.dart';
 import '../theme.dart';
 import '../widgets/ui_kit.dart';
+import '../widgets/paid_check_card.dart';
 
 class ApkScanScreen extends StatefulWidget {
   const ApkScanScreen({
@@ -619,6 +620,13 @@ class _ApkScanScreenState extends State<ApkScanScreen> {
       children: [
         _buildVerdictCard(score, level, report['scan_mode'] as String?, tone),
         const SizedBox(height: AppSpacing.xl),
+        if (level == 'CRITICAL' || level == 'HIGH') ...[
+          const PaidCheckCard(
+            question:
+                'Did you already install it, pay anyone or share a code or OTP?',
+          ),
+          const SizedBox(height: AppSpacing.xl),
+        ],
 
         AppSection(
           label: 'Why we say this',

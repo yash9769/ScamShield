@@ -31,6 +31,7 @@ import 'sim_lock_screen.dart';
 import 'how_we_check_screen.dart';
 import '../data/scan_examples.dart';
 import '../widgets/scan_now_bottom_sheet.dart';
+import '../widgets/paid_check_card.dart';
 
 class ScanScreen extends StatefulWidget {
   /// Which way of checking opens first: 0 message, 1 link, 2 voice, 3 image,
@@ -574,6 +575,12 @@ class _ScanScreenState extends State<ScanScreen>
               if (_isAnalyzing) _buildAnalyzingWidget(),
               if (_result != null && !_isAnalyzing)
                 Reveal(onChange: true, child: _buildResultCard()),
+              if (_result != null &&
+                  !_isAnalyzing &&
+                  _result!.classification == ScamClassification.scam) ...[
+                const SizedBox(height: AppSpacing.lg),
+                Reveal(onChange: true, child: const PaidCheckCard()),
+              ],
               if (_result != null &&
                   !_isAnalyzing &&
                   _analyzedText != null) ...[

@@ -16,6 +16,7 @@ import '../services/localization_service.dart';
 import '../services/phone_number_check.dart';
 import '../theme.dart';
 import '../widgets/ui_kit.dart';
+import '../widgets/paid_check_card.dart';
 
 String _t(String key) => LocalizationService.tr(key);
 
@@ -249,6 +250,12 @@ class _NumberCheckScreenState extends State<NumberCheckScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (reported) ...[
+          const PaidCheckCard(
+            question: 'Did this caller get money or a code from you?',
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
         if (level.isNotEmpty)
           VerdictPanel(
             level,

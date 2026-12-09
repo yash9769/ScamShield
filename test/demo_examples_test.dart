@@ -12,6 +12,7 @@ import 'package:scamshield/screens/number_check_screen.dart';
 import 'package:scamshield/screens/scan_screen.dart';
 import 'package:scamshield/services/consent_service.dart';
 import 'package:scamshield/theme.dart';
+import 'package:scamshield/widgets/paid_check_card.dart';
 
 import 'support/app_fonts.dart';
 import 'support/isolated_db.dart';
@@ -86,7 +87,7 @@ void main() {
     t.takeException();
   });
 
-  for (final (label, expected) in [
+  for (final (label, expected) in <(String, String)>[
     ('Sample scam app', 'Critical risk'),
     ('Sample safe app', 'Low risk'),
   ]) {
@@ -100,10 +101,43 @@ void main() {
       await t.pump();
       await _wait(t, n: 60);
       expect(find.text('Scanned file'), findsOneWidget);
-      if (expected != null) expect(find.text(expected), findsWidgets);
+      expect(find.text(expected), findsWidgets);
       await t.pumpWidget(const SizedBox.shrink());
       await t.pump(const Duration(seconds: 15));
       t.takeException();
     });
   }
+
+  testWidgets('a scam result asks if the person paid, and Yes opens 1930', (t) async {
+    t.view.physicalSize = const Size(393, 1400);
+    t.view.devicePixelRatio = 1.0;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(_app(ScanScreen(initialTab: 0)));
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(find.text('Scam example'));
+    await _wait(t, n: 20);
+    expect(find.text('This is a scam'), findsWidgets);
+    expect(find.textContaining('already pay money or share a code'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump(const Duration(seconds: 15));
+    t.takeException();
+  });
+
+  testWidgets('PaidCheckCard: Yes dials 1930 with a message, No reassures', (t) async {
+    final opened = <Uri>[];
+    Future<bool> fake(Uri u) async { opened.add(u); return true; }
+    await t.pumpWidget(_app(Scaffold(body: SingleChildScrollView(child: PaidCheckCard(launcher: fake)))));
+    await t.tap(find.text('Yes'));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(opened.single.toString(), 'tel:1930');
+    expect(find.textContaining('Call 1930 right now'), findsOneWidget);
+    expect(find.text('Call 1930 now'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pumpWidget(_app(Scaffold(body: SingleChildScrollView(child: PaidCheckCard(launcher: fake)))));
+    await t.pump();
+    await t.tap(find.text('No'));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining('safe to delete it'), findsOneWidget);
+    expect(opened.length, 1);
+  });
 }
