@@ -1,0 +1,104 @@
+# Podium script: three speakers, about 5 minutes (limit 7, bell at 6)
+
+Rules: introduce yourselves with the **Slot Number only**. No names, no college,
+no guide, no college badge. Speak in the same language as the slides (English).
+Do not read the references slide aloud.
+
+Slide order: 1 Title, 2 Introduction, 3 Aims and Objectives, 4 Literature Review,
+5 Methodology, 6 Results, 7 References.
+
+---
+
+## Speaker 1: Title, Introduction, Aims and Objectives (about 1 min 40 s)
+
+**Slide 1 (10 s)**
+"Good morning. We are Slot Number S1051235, Engineering and Technology, UG level.
+Our project is ScamShield: offline-first, explainable scam checking for Indian users."
+
+**Slide 2, Introduction (50 s)**
+"In 2024, Indians lost about twenty-two thousand eight hundred and forty-five crore
+rupees to cyber fraud. That is roughly two hundred and six percent more than in 2023.
+Why do people fall for it? They have only seconds to decide, under pressure. The
+scripts keep changing: digital arrest, KYC updates, fake jobs. And many people are
+more comfortable in Hindi or Marathi. ScamShield is a phone app. You paste or scan a
+message, a link, a QR code, a number or a file. It tells you Safe, Suspicious or Scam,
+gives the reasons in plain words, and shows a next safe step, such as calling 1930."
+
+**Slide 3, Aims and Objectives (40 s)**
+"Our aim is to help an ordinary Indian user decide in seconds whether something is a
+scam, with reasons, even without internet. We set five objectives: a clear verdict with
+reasons; working on the phone, offline first; using the server and AI only when the
+rules are unsure; measuring honestly, including non-English messages; and always giving
+a next safe step. On the right are the four things we measured. My colleague will take
+you through the literature and the method."
+
+---
+
+## Speaker 2: Literature Review and Methodology (about 1 min 45 s)
+
+**Slide 4, Literature Review (45 s)**
+"Three kinds of work exist. Almeida and colleagues built an SMS spam collection and
+showed that an SVM is a strong baseline, but it covers English spam, not India-specific
+fraud. Khonji and colleagues surveyed phishing detection, but that work is on email and
+web pages, with no explained verdict on the phone. Reputation services like VirusTotal
+and Google Safe Browsing flag known bad links, but a brand-new scam text may not be
+listed yet. So, to our knowledge, the gap is offline, explained verdicts for India-specific
+scam scripts, evaluated openly, including in Indian languages."
+
+**Slide 5, Methodology (60 s)**
+"We use three layers. Layer one is a set of rules that runs on the phone. It is instant
+and works with no internet. If the server is reachable, layer two runs the same rules on
+the server and adds link checks. Layer three is a chain of AI models. It runs only when
+the score is below sixty-five. If the rules already say Scam, we skip the AI. That saves
+free-tier quota and keeps the verdict fast. If the server is asleep, the phone verdict is
+what you see. The output is always Safe, Suspicious or Scam, with reasons. And the app
+never says Safe when it is unsure. Now my colleague will show the results."
+
+---
+
+## Speaker 3: Results, Limits and Conclusion (about 1 min 45 s)
+
+**Slide 6, Results (100 s)**
+"We froze the rules first. Then we wrote new messages that we had not used to tune them:
+fifty-nine in English and twenty in Hindi, Marathi and Hinglish.
+No genuine message was flagged: zero false alarms out of thirty-eight.
+In English, the server rules flagged twenty-four of twenty-nine scams, which is eighty-two
+point eight percent. The phone rules flagged twenty-two of twenty-nine, which is seventy-six
+percent. Each check takes about half a millisecond.
+Hindi and Marathi are our weak point: only four of twelve, thirty-three percent.
+We want to be honest about the limits. These are small, self-written sets. This test used
+rules only, with no AI. We tested on one physical phone and have not run a user study yet.
+Our free server sleeps when idle.
+In conclusion, ScamShield gives instant, explained verdicts on the phone, with no false
+alarms on our held-out genuine messages, and 1930 is one tap away. Next, we will add
+Indian-language rules with a proper labelled test set, and run a user study.
+Thank you. We are happy to take your questions."
+
+**Slide 7**: leave it on screen during questions. Do not read it.
+
+---
+
+## Timing
+
+| Speaker | Slides | Time |
+|---|---|---|
+| 1 | 1, 2, 3 | about 1:40 |
+| 2 | 4, 5 | about 1:45 |
+| 3 | 6 | about 1:45 |
+| Total | | about 5:10 |
+
+That leaves about a minute of slack. Use it for a 30-second live demo only if the
+phone mirror is working: paste the scam SMS, show the verdict, and tap Simple Mode.
+Practise with a stopwatch once. Rehearse the hand-offs: "my colleague will..."
+
+## Likely panel questions (keep the answers short and honest)
+
+- **Where did the data come from?** We wrote it ourselves, modelled on documented Indian
+  scam patterns. It is not a public benchmark, so we call the numbers indicative.
+- **Why is Hindi and Marathi so low?** The rules were written mostly in English. Indian-
+  language rules and a labelled test set are our first next step.
+- **Is the 82.8% reliable?** It is a small held-out set (29 scams), so treat it as an
+  indication, not a benchmark.
+- **Does it work offline?** Text checks do. Image, voice and APK scans need the server.
+- **Why not just use AI for everything?** Rules are instant, free and private. AI is used
+  only when the rules are unsure.
