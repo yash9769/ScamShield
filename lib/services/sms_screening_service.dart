@@ -66,6 +66,11 @@ class SmsScreeningService {
   /// Lets Settings reflect the live state without re-reading prefs each build.
   static final ValueNotifier<bool> isActive = ValueNotifier<bool>(false);
 
+  /// The newest dangerous SMS, for the app to show as a popup. The screen that
+  /// shows it sets this back to null once the person has seen it.
+  static final ValueNotifier<SmsAlert?> latestAlert =
+      ValueNotifier<SmsAlert?>(null);
+
   /// When the last incoming SMS was checked, so Settings can show that it is
   /// really working (a safe message is saved to History without any alert).
   static final ValueNotifier<DateTime?> lastChecked = ValueNotifier<DateTime?>(
@@ -248,6 +253,12 @@ class SmsScreeningService {
     if (!isDangerous) return;
 
     await _notifyDanger(sender: sender, result: result);
+    latestAlert.value = SmsAlert(
+      sender: sender,
+      body: text,
+      result: result,
+      receivedAt: receivedAt,
+    );
     // A number that just sent a scam text is exactly the number worth warning
     // about if it then calls — this is what feeds call screening's local list.
     unawaited(CallScreeningService.refreshBlocklist());
@@ -304,4 +315,19 @@ class SmsScreeningService {
       notificationDetails: details,
     );
   }
+}
+
+/// A dangerous SMS the app has just checked, shown to the person as a popup.
+class SmsAlert {
+  const SmsAlert({
+    required this.sender,
+    required this.body,
+    required this.result,
+    required this.receivedAt,
+  });
+
+  final String? sender;
+  final String body;
+  final AnalysisResult result;
+  final DateTime receivedAt;
 }
