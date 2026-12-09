@@ -128,26 +128,49 @@ text(s, 1.5, 15.0, W - 3, 1.8, f"Slot No.: {SLOT}", 36, "000000", True, PP_ALIGN
 s.notes_slide.notes_text_frame.text = ("~10 s. Introduce yourself with the Slot Number ONLY. Do not say your name, "
     "your guide, or your college. Do not wear any college badge.")
 
-# ───────────────────────── 2. Problem and objective ─────────────────────────
-s = new_slide("Problem and Objective", 2,
-  "~40 s. Say: ₹22,845 crore lost in 2024. Victims have seconds, scripts keep changing, and many people are more "
-  "comfortable in Hindi or Marathi. Our objective is a clear verdict with reasons, on the phone, without internet.")
-rect(s, 1.4, 3.9, 14.6, 5.6, NAVY, None, 1, MSO_SHAPE.ROUNDED_RECTANGLE, 0.05)
-text(s, 1.8, 4.2, 13.8, 2.6, "₹22,845 crore", 58, GOLD, True)
-text(s, 1.8, 6.9, 13.8, 2.4, "lost to cyber fraud in India in 2024, about 206% more than in 2023^{[1]}", 24, "FFFFFF")
-text(s, 1.4, 10.0, 14.6, 1.2, "The problem", 28, BLUE, True)
+# ───────────────────────── 1. Introduction ─────────────────────────
+s = new_slide("Introduction", 1,
+  "~45 s. Say: Rs 22,845 crore was lost to cyber fraud in India in 2024. Victims have only seconds, scripts keep changing, "
+  "and many people are more comfortable in Hindi or Marathi. ScamShield is a phone app: paste or scan a message, link, QR, "
+  "number or file, get a Safe / Suspicious / Scam verdict with reasons, then a next safe step such as calling 1930. "
+  "Say the features were tested on a physical Android phone.")
+rect(s, 1.4, 3.9, 14.6, 5.4, NAVY, None, 1, MSO_SHAPE.ROUNDED_RECTANGLE, 0.05)
+text(s, 1.8, 4.1, 13.8, 2.6, "₹22,845 crore", 58, GOLD, True)
+text(s, 1.8, 6.7, 13.8, 2.4, "lost to cyber fraud in India in 2024, about 206% more than in 2023^{[1]}", 24, "FFFFFF")
+text(s, 1.4, 9.7, 14.6, 1.2, "The problem", 28, BLUE, True)
 for i, t in enumerate(["Only seconds to decide, under pressure^{[7],[8]}",
                        "Scripts keep changing: digital arrest, KYC, fake jobs",
                        "Many users prefer Hindi or Marathi"]):
-    row(s, 1.4, 11.4 + i * 2.3, 14.6, 2.0, t, str(i + 1), RED, 22)
-text(s, 16.6, 3.9, 15.9, 1.2, "Objective", 28, BLUE, True)
-for i, t in enumerate(["Clear **Safe / Suspicious / Scam** verdict **with reasons**", "Works on the phone, **offline first**",
-                       "Server and AI **only when the rules are unsure**", "Measure honestly, **including non-English** messages",
+    row(s, 1.4, 11.1 + i * 2.3, 14.6, 2.0, t, str(i + 1), RED, 22)
+text(s, 16.6, 3.9, 15.9, 1.2, "Our answer: ScamShield", 28, BLUE, True)
+ph_h = 10.4; ph_w = ph_h * 1179 / 1700
+for i, (name, cap) in enumerate([("shot_home.png", "Paste or scan"), ("shot_scan.png", "Verdict + reasons")]):
+    x = 17.2 + i * (ph_w + 1.0)
+    rect(s, x - 0.15, 5.2, ph_w + 0.3, ph_h + 0.3, "FFFFFF", NAVY, 3, MSO_SHAPE.ROUNDED_RECTANGLE, 0.06)
+    pic(s, name, x, 5.35, ph_h)
+    text(s, x - 0.4, 16.2, ph_w + 0.8, 1.0, cap, 20, NAVY, True, PP_ALIGN.CENTER)
+text(s, 16.6, 17.1, 15.9, 1.0, "then a next safe step: call 1930, warn family", 18, MUTE, True, PP_ALIGN.CENTER)
+
+# ───────────────────────── 2. Aims and objectives ─────────────────────────
+s = new_slide("Aims and Objectives", 2,
+  "~40 s. Our aim: help an ordinary Indian user decide in seconds whether a message, link, QR, number or file is a scam, "
+  "with reasons, even without internet. Five objectives. The three measures on the right are exactly what we report on the "
+  "Results slide, including the weak one: Hindi and Marathi.")
+rect(s, 1.4, 3.8, W - 2.8, 3.6, NAVY, None, 1, MSO_SHAPE.ROUNDED_RECTANGLE, 0.08)
+text(s, 2.0, 3.8, W - 4.0, 3.6, "**Aim:** help an ordinary Indian user decide in seconds if a message, link, QR, number or file is a scam, "
+     "with reasons, even offline.", 26, "FFFFFF", anchor=MSO_ANCHOR.MIDDLE)
+text(s, 1.4, 7.9, 19.0, 1.2, "Objectives", 28, BLUE, True)
+for i, t in enumerate(["Verdict **Safe / Suspicious / Scam** + **reasons**", "Works on the phone, **offline first**",
+                       "Server and AI **only when rules are unsure**", "Measure honestly, **incl. non-English**",
                        "Next safe step: **call 1930**, warn family"]):
-    row(s, 16.6, 5.4 + i * 2.55, 15.9, 2.25, t, "✓", GREEN, 24)
+    row(s, 1.4, 9.2 + i * 1.75, 19.0, 1.55, t, "✓", GREEN, 20)
+card(s, 21.2, 7.9, 11.3, 9.9, accent=AMBER)
+text(s, 21.8, 8.1, 10.4, 1.2, "How we will know", 26, AMBER, True)
+text(s, 21.8, 9.5, 10.4, 8.0, ["**No false alarms** on genuine messages", "**How many scams** it catches in English",
+     "**An honest result** for Hindi / Marathi", "**Speed** on the phone"], 22, bullets=True, gap=14)
 
 # ───────────────────────── 3. Existing work and gap ─────────────────────────
-s = new_slide("Existing Work and the Gap", 3,
+s = new_slide("Literature Review", 3,
   "~40 s. Spam filters (Almeida), phishing surveys (Khonji) and reputation services (VirusTotal, Safe Browsing) exist. "
   "None gives offline, explained verdicts for India-specific scam scripts. Say 'to our knowledge'.")
 table(s, 1.4, 3.8, 31.1, [6.6, 12.0, 12.5], [
@@ -160,29 +183,8 @@ card(s, 1.4, 14.6, 31.1, 3.4, "FFF4E0", "E3B25C")
 text(s, 1.8, 14.8, 30.3, 3.0, "**Gap (to our knowledge):** offline, explained verdicts for India-specific scam scripts, "
      "evaluated openly, including in Indian languages.", 26, anchor=MSO_ANCHOR.MIDDLE)
 
-# ───────────────────────── 4. Solution (screenshots) ─────────────────────────
-s = new_slide("Our Solution: Check, Understand, Act", 4,
-  "~45 s. Paste or scan a message, link, QR, number or file. The verdict comes with reasons in plain words, then a safe "
-  "next step: call 1930, warn family, report. Mention it never says 'safe' when it does not know.")
-ph_h = 9.6; ph_w = ph_h * 1179 / 1700; gapx = 2.4
-x0 = (W - (3 * ph_w + 2 * gapx)) / 2
-for i, (name, cap) in enumerate(zip(["shot_home.png", "shot_scan.png", "shot_simple.png"],
-                                    ["1  Paste or scan", "2  Verdict + reasons", "3  Next safe step"])):
-    x = x0 + i * (ph_w + gapx)
-    rect(s, x - 0.15, 3.65, ph_w + 0.3, ph_h + 0.3, "FFFFFF", NAVY, 3, MSO_SHAPE.ROUNDED_RECTANGLE, 0.06)
-    pic(s, name, x, 3.8, ph_h)
-    text(s, x - 0.6, 13.65, ph_w + 1.2, 1.0, cap, 22, NAVY, True, PP_ALIGN.CENTER)
-    if i < 2:
-        a = rect(s, x + ph_w + 0.45, 7.6, gapx - 0.9, 1.5, BLUE, None, 1, MSO_SHAPE.RIGHT_ARROW)
-chips = ["Never says “safe” when unsure", "Explains why", "Private by default", "Works on weak network", "Simple Mode"]
-cwid = (W - 2.8 - 4 * 0.4) / 5
-for i, t in enumerate(chips):
-    x = 1.4 + i * (cwid + 0.4)
-    rect(s, x, 15.4, cwid, 2.5, "E8EEFC", "9FB3E8", 1.5, MSO_SHAPE.ROUNDED_RECTANGLE, 0.15)
-    text(s, x, 15.4, cwid, 2.5, t, 20, NAVY, True, PP_ALIGN.CENTER, MSO_ANCHOR.MIDDLE, gap=0)
-
 # ───────────────────────── 5. Methodology flow chart ─────────────────────────
-s = new_slide("Methodology: Three Layers", 5,
+s = new_slide("Methodology: Three Layers", 4,
   "~50 s. Layer 1: rules on the phone, always works. Layer 2: the server runs the same rules plus link checks. "
   "Layer 3: the AI chain (Groq, NVIDIA, Cerebras, Gemini) runs ONLY if the score is under 65. "
   "If the server is asleep we show the phone verdict.")
@@ -229,78 +231,49 @@ text(s, 1.2, VY, W - 2.4, VH, "Verdict: Safe / Suspicious / Scam + reasons", 26,
 arrow(s, c1, R2 + NH2, c1, VY); arrow(s, c2, R2 + NH2, c2, VY)
 arrow(s, xA + wA / 2, CY + NH / 2, xA + wA / 2, VY)
 
-# ───────────────────────── 6. Experiment and results ─────────────────────────
-s = new_slide("Experiment and Results", 6,
-  "~60 s. We froze the rules, then wrote NEW messages: 59 English and 20 Hindi/Marathi/Hinglish. English: server rules "
+# ───────────────────────── 5. Results ─────────────────────────
+s = new_slide("Results", 5,
+  "~75 s. We froze the rules, then wrote NEW messages: 59 English and 20 Hindi/Marathi/Hinglish. English: server rules "
   "flagged 24 of 29 scams, phone rules 22 of 29. No genuine message was flagged (0 of 38). Hindi/Marathi is weak: 4 of 12. "
-  "Say plainly: self-written, small sets, no AI used in this test, and detection outside English is our main open problem.")
+  "Say plainly: self-written, small sets, no AI used in this test, tested on one physical phone, and detection outside "
+  "English is our main open problem. Conclusion: instant, explained verdicts on the phone, and 1930 is one tap away.")
 for i, (big, cap, col) in enumerate([("0 / 38", "false alarms on genuine messages", GREEN),
                                      ("82.8%", "English scams flagged (server rules)", BLUE),
                                      ("33.3%", "Hindi / Marathi scams flagged", RED)]):
     x = 1.4 + i * 10.55
-    rect(s, x, 3.9, 10.0, 4.2, col, None, 1, MSO_SHAPE.ROUNDED_RECTANGLE, 0.08)
-    text(s, x, 4.0, 10.0, 2.4, big, 52, "FFFFFF", True, PP_ALIGN.CENTER, MSO_ANCHOR.MIDDLE, gap=0)
-    text(s, x + 0.2, 6.3, 9.6, 1.6, cap, 18, "FFFFFF", False, PP_ALIGN.CENTER, gap=0)
+    rect(s, x, 3.7, 10.0, 3.6, col, None, 1, MSO_SHAPE.ROUNDED_RECTANGLE, 0.08)
+    text(s, x, 3.75, 10.0, 2.1, big, 48, "FFFFFF", True, PP_ALIGN.CENTER, MSO_ANCHOR.MIDDLE, gap=0)
+    text(s, x + 0.2, 5.7, 9.6, 1.4, cap, 18, "FFFFFF", False, PP_ALIGN.CENTER, gap=0)
 cd = CategoryChartData()
 cd.categories = ["English · server (24/29)", "English · phone (22/29)", "Hindi/Marathi · server (4/12)", "Hindi/Marathi · phone (4/12)"]
 cd.add_series("Scams flagged (%)", (82.8, 75.9, 33.3, 33.3))
-card(s, 1.4, 8.5, 20.2, 9.4)
-gf = s.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Cm(1.6), Cm(8.7), Cm(19.8), Cm(7.6), cd)
+card(s, 1.4, 7.7, 20.2, 6.9)
+gf = s.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Cm(1.6), Cm(7.8), Cm(19.8), Cm(5.6), cd)
 ch = gf.chart; ch.has_legend = False; ch.has_title = False
-ch.font.size = Pt(18); ch.font.name = FONT
+ch.font.size = Pt(16); ch.font.name = FONT
 ca, va = ch.category_axis, ch.value_axis
 ca.reverse_order = True; ca.format.line.color.rgb = rgb(LINE)
 va.maximum_scale = 100; va.minimum_scale = 0; va.has_major_gridlines = False; va.visible = False
 pl = ch.plots[0]; pl.gap_width = 40; pl.has_data_labels = True
 dl = pl.data_labels; dl.number_format = '0.0"%"'; dl.number_format_is_linked = False
-dl.position = XL_LABEL_POSITION.OUTSIDE_END; dl.font.size = Pt(20); dl.font.bold = True
+dl.position = XL_LABEL_POSITION.OUTSIDE_END; dl.font.size = Pt(18); dl.font.bold = True
 for i, col in enumerate([BLUE, "4A6FD1", RED, "D95D5D"]):
     pt = pl.series[0].points[i]; pt.format.fill.solid(); pt.format.fill.fore_color.rgb = rgb(col)
-text(s, 1.8, 16.4, 19.4, 1.4, "Scams flagged (Suspicious or Scam), held-out messages.", 16, MUTE)
-card(s, 22.2, 8.5, 10.3, 9.4, accent=AMBER)
-text(s, 22.8, 8.7, 9.5, 1.2, "How we tested", 24, AMBER, True)
-text(s, 22.8, 10.0, 9.5, 7.8, ["59 English + 20 Hindi / Marathi / Hinglish messages",
+text(s, 1.8, 13.4, 19.4, 1.1, "Scams flagged (Suspicious or Scam), held-out messages.", 15, MUTE)
+card(s, 22.2, 7.7, 10.3, 6.9, accent=AMBER)
+text(s, 22.8, 7.85, 9.5, 1.1, "How we tested", 22, AMBER, True)
+text(s, 22.8, 9.0, 9.5, 5.5, ["59 English + 20 Hindi / Marathi / Hinglish messages",
      "Written **after** the rules were frozen", "Rules only, no AI; ≈ 0.5 ms each",
-     "**Self-written, small sets**"], 18, bullets=True, gap=8)
-
-# ───────────────────────── 7. Key features ─────────────────────────
-s = new_slide("What Makes It Different", 7,
-  "~45 s. Demo two things: Simple Mode read-aloud and Warn my family. Mention look-alike link detection (micrisoft.com) "
-  "and that 'no reports found' never means 'safe'. Say the features were tested on a physical Android phone.")
-ph_h = 12.4; ph_w = ph_h * 1179 / 1700
-for x, name, cap in [(1.5, "shot_number.png", "Check a phone number"), (1.5 + ph_w + 1.0, "shot_vault.png", "Safe Vault")]:
-    rect(s, x - 0.15, 3.65, ph_w + 0.3, ph_h + 0.3, "FFFFFF", NAVY, 3, MSO_SHAPE.ROUNDED_RECTANGLE, 0.06)
-    pic(s, name, x, 3.8, ph_h)
-    text(s, x - 0.6, 16.5, ph_w + 1.2, 1.0, cap, 20, NAVY, True, PP_ALIGN.CENTER)
-fx = 1.5 + 2 * (ph_w + 1.0) + 0.5
-feats = [("**Offline-first**, AI only when unsure", "1", BLUE), ("**Look-alike links** (micrisoft.com) caught", "2", BLUE),
-         ("**Simple Mode**: one button + read aloud", "3", BLUE), ("**Warn my family**: one tap, data masked", "4", BLUE),
-         ("**Safe Vault**: PIN, fingerprint, auto-lock", "5", BLUE)]
-for i, (t, n_, c_) in enumerate(feats):
-    row(s, fx, 3.8 + i * 2.35, W - fx - 1.4, 2.1, t, n_, c_, 22)
-rect(s, fx, 15.7, W - fx - 1.4, 2.2, NAVY, None, 1, MSO_SHAPE.ROUNDED_RECTANGLE, 0.12)
-text(s, fx + 0.2, 15.7, W - fx - 1.8, 2.2, "“No reports found” never means “safe”.", 22, GOLD, True, anchor=MSO_ANCHOR.MIDDLE)
-
-# ───────────────────────── 8. Limitations, conclusion, future ─────────────────────────
-s = new_slide("Limitations, Conclusion and Future Work", 8,
-  "~40 s. Be honest about limits: small self-written sets, weak Hindi/Marathi detection, tested on one physical phone, "
-  "free server sleeps when idle. Close: instant, explained verdicts, no false alarms on our held-out messages, 1930 one tap away.")
-cols = [("Limitations", RED, ["Small, self-written test sets", "Hindi / Marathi detection weak (33%)",
-                              "Tested on one physical phone; no user study yet", "Free server sleeps when idle"]),
-        ("Conclusion", BLUE, ["Instant, explained verdicts on the phone", "0 false alarms on 38 held-out genuine messages",
-                              "English recall 76–83%", "Free, private, and 1930 is one tap away"]),
-        ("Future work", GREEN, ["Indian-language rules + labelled test set", "One shared rule set for phone and server",
-                                "WhatsApp / notification screening", "More devices, a user study, iOS"])]
-cw = 10.0
-for i, (ttl, col, items) in enumerate(cols):
-    x = 1.4 + i * (cw + 0.55)
-    card(s, x, 3.8, cw, 13.8, "FFFFFF", col)
-    rect(s, x, 3.8, cw, 1.7, col, None, 1, MSO_SHAPE.RECTANGLE)
-    text(s, x + 0.2, 3.8, cw - 0.4, 1.7, ttl, 28, "FFFFFF", True, anchor=MSO_ANCHOR.MIDDLE)
-    text(s, x + 0.3, 6.1, cw - 0.6, 11.4, items, 22, bullets=True, gap=14)
+     "**Self-written, small sets**"], 16, bullets=True, gap=6)
+card(s, 1.4, 15.0, 15.4, 3.2, "FFFFFF", RED)
+text(s, 1.8, 15.05, 14.7, 3.1, "**Limits:** small self-written sets; Hindi / Marathi weak (33%); one physical phone, no user study; free server sleeps.",
+     16, anchor=MSO_ANCHOR.MIDDLE, gap=0)
+card(s, 17.1, 15.0, 15.4, 3.2, "FFFFFF", GREEN)
+text(s, 17.5, 15.05, 14.7, 3.1, "**Conclusion:** instant, explained verdicts; 0 false alarms on 38 genuine messages; 1930 one tap away. **Next:** Indian-language rules, user study.",
+     16, anchor=MSO_ANCHOR.MIDDLE, gap=0)
 
 # ───────────────────────── 9. References ─────────────────────────
-s = new_slide("References", 9, "Keep only if time allows. Do not read these out.")
+s = new_slide("References", 6, "Keep only if time allows. Do not read these out.")
 refs = [
  "[1] “Indians lost Rs 22,845 crore to cyber fraud in 2024, a 206% rise,” Scroll.in, Jul. 2025 (MHA reply, Lok Sabha).",
  "[2] T. A. Almeida et al., “Contributions to the study of SMS spam filtering,” ACM DocEng, 2011, pp. 259–262.",
