@@ -50,7 +50,10 @@ void main() {
       expect(find.textContaining('Safe'), findsWidgets);
       // Tapping the scam example runs a real check and puts the message in the box.
       await t.tap(find.textContaining('Scam').first);
-      await _wait(t, n: 20);
+      // Poll instead of a fixed wait: a slow CI machine needs longer.
+      for (var i = 0; i < 100 && find.text('This is a scam').evaluate().isEmpty; i++) {
+        await _wait(t, n: 1);
+      }
       expect(find.text('This is a scam'), findsWidgets);
       await t.pumpWidget(const SizedBox.shrink());
       await t.pump(const Duration(seconds: 15));
