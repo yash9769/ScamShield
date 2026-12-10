@@ -143,7 +143,11 @@ class LookalikeDomains {
       'iciciprulife.com',
     }),
     'axisbank': _Brand('Axis Bank', {'axis.bank.in', 'axisbank.com'}),
-    'kotak': _Brand('Kotak Mahindra Bank', {'kotak.bank.in', 'kotak.com'}),
+    'kotak': _Brand('Kotak Mahindra Bank', {
+      'kotak.bank.in',
+      'kotak.com',
+      'kotk.in',
+    }),
     'pnb': _Brand('Punjab National Bank', {
       'netpnb.com',
       'pnb.bank.in',
