@@ -291,7 +291,9 @@ class ScamDetector {
   // ─────────────────────────────────────────────────────────────────────────
   /// The main entry point. Returns an [AnalysisResult] for [text].
   // ─────────────────────────────────────────────────────────────────────────
-  static AnalysisResult analyze(String text) {
+  /// [sender] is the SMS sender ID when known. A bank's own short link in a
+  /// message from the bank's registered sender is not called a look-alike.
+  static AnalysisResult analyze(String text, {String? sender}) {
     if (text.trim().isEmpty) {
       return const AnalysisResult(
         classification: ScamClassification.safe,
@@ -387,7 +389,10 @@ class ScamDetector {
 
     // Web addresses that copy a trusted name (micrisoft.com, paypa1-secure.com).
     // Found with or without http://, which SMS phishing usually leaves off.
-    for (final hit in LookalikeDomains.find(text).take(2)) {
+    for (final hit in LookalikeDomains.find(
+      text,
+      ignoreBrands: LookalikeDomains.brandsForSender(sender),
+    ).take(2)) {
       final (label, why, pts) = hit.describe();
       score += pts;
       reasons.add(

@@ -39,6 +39,7 @@ import 'api_service.dart';
 import 'call_screening_service.dart';
 import 'cloud_account_service.dart';
 import 'scam_detector.dart';
+import 'sms_alert_policy.dart';
 
 class SmsScreeningService {
   SmsScreeningService._();
@@ -68,8 +69,9 @@ class SmsScreeningService {
 
   /// The newest dangerous SMS, for the app to show as a popup. The screen that
   /// shows it sets this back to null once the person has seen it.
-  static final ValueNotifier<SmsAlert?> latestAlert =
-      ValueNotifier<SmsAlert?>(null);
+  static final ValueNotifier<SmsAlert?> latestAlert = ValueNotifier<SmsAlert?>(
+    null,
+  );
 
   /// When the last incoming SMS was checked, so Settings can show that it is
   /// really working (a safe message is saved to History without any alert).
@@ -219,18 +221,27 @@ class SmsScreeningService {
     final text = body.trim();
     if (text.isEmpty) return;
 
-    AnalysisResult result;
+    // The on-device rules always run: they decide whether to alert. The
+    // server's answer adds detail but cannot raise an alarm on its own.
+    final local = ScamDetector.analyze(text, sender: sender);
+    AnalysisResult? remote;
     try {
-      result = await ApiService.analyzeMessage(text);
-      if (result.riskScore == 0 &&
-          !result.aiPowered &&
-          (result.reasons.isEmpty ||
-              result.reasons.first.label == 'Analysis Unavailable')) {
-        result = ScamDetector.analyze(text);
-      }
-    } catch (_) {
-      result = ScamDetector.analyze(text);
-    }
+      final r = await ApiService.analyzeMessage(text);
+      final unavailable =
+          r.riskScore == 0 &&
+          !r.aiPowered &&
+          (r.reasons.isEmpty ||
+              r.reasons.first.label == 'Analysis Unavailable');
+      if (!unavailable) remote = r;
+    } catch (_) {}
+
+    final decision = SmsAlertPolicy.decide(
+      sender: sender,
+      local: local,
+      remote: remote,
+      allowlisted: await SmsAllowlist.contains(sender, text),
+    );
+    final result = decision.result;
 
     try {
       final record = ScanRecord.fromAnalysisResult(
@@ -246,11 +257,7 @@ class SmsScreeningService {
     }
     unawaited(_markChecked());
 
-    final isDangerous =
-        result.classification == ScamClassification.scam ||
-        (result.classification == ScamClassification.suspicious &&
-            result.riskScore >= 60);
-    if (!isDangerous) return;
+    if (!decision.alert) return;
 
     await _notifyDanger(sender: sender, result: result);
     latestAlert.value = SmsAlert(

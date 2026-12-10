@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/scam_detector.dart';
+import '../services/sms_alert_policy.dart';
 import '../services/sms_screening_service.dart';
 import '../theme.dart';
 import 'paid_check_card.dart';
@@ -82,6 +83,13 @@ Future<bool> showSmsAlertDialog(BuildContext context, SmsAlert alert) async {
         ),
       ),
       actions: [
+        TextButton(
+          onPressed: () async {
+            await SmsAllowlist.add(alert.sender, alert.body);
+            if (ctx.mounted) Navigator.pop(ctx, false);
+          },
+          child: const Text('Not a scam'),
+        ),
         TextButton(
           onPressed: () => Navigator.pop(ctx, false),
           child: const Text('Got it'),

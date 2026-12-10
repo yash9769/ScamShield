@@ -350,8 +350,33 @@ class LookalikeDomains {
     return seen;
   }
 
-  static List<LookalikeHit> find(String text) => [
+  /// Look-alike hits in [text]. A one-letter look-alike of a brand in
+  /// [ignoreBrands] is skipped: a bank's own SMS often carries its own short
+  /// link (kotk.in from "KOTAKD"). Fake sub-domains and "brand-secure-login"
+  /// style addresses are never skipped.
+  static List<LookalikeHit> find(
+    String text, {
+    Set<String> ignoreBrands = const {},
+  }) => [
     for (final h in findHosts(text))
-      ?checkHost(h),
+      if (checkHost(h) case final hit?
+          when !(hit.kind == 'lookalike' && ignoreBrands.contains(hit.brand)))
+        hit,
   ];
+
+  /// The brands a registered sender ID speaks for: "JD-KOTAKD-S" -> kotak,
+  /// "VM-HDFCBK" -> hdfc and hdfcbank. A brand matches when the sender name
+  /// contains its first four letters.
+  static Set<String> brandsForSender(String? sender) {
+    if (sender == null) return const {};
+    final m = RegExp(
+      r'^[A-Za-z]{2}-([A-Za-z0-9]{3,9})(?:-[A-Za-z])?$',
+    ).firstMatch(sender.trim());
+    if (m == null) return const {};
+    final name = m.group(1)!.toLowerCase();
+    return {
+      for (final t in _brands.keys)
+        if (t.length >= 4 && name.contains(t.substring(0, 4))) t,
+    };
+  }
 }
