@@ -57,6 +57,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -132,10 +135,11 @@ fun NudgeScreen(tick: Int, focusAdd: Boolean) {
     var pinned by remember { mutableStateOf(TaskStore.isPinned(ctx)) }
     var notifOk by remember { mutableStateOf(NotificationManagerCompat.from(ctx).areNotificationsEnabled()) }
 
-    var text by remember { mutableStateOf("") }
-    var due by remember { mutableLongStateOf(roundUp5(System.currentTimeMillis() + 3_600_000L)) }
-    var preset by remember { mutableStateOf("1h") }
-    var repeat by remember { mutableStateOf(false) }
+    var text by rememberSaveable { mutableStateOf("") }
+    var due by rememberSaveable { mutableStateOf(roundUp5(System.currentTimeMillis() + 3_600_000L)) }
+    var preset by rememberSaveable { mutableStateOf("1h") }
+    var repeat by rememberSaveable { mutableStateOf(false) }
+    var lastDeleted by remember { mutableStateOf<Task?>(null) }
     var editing by remember { mutableStateOf<Task?>(null) }
 
     LaunchedEffect(tick) {
@@ -150,6 +154,12 @@ fun NudgeScreen(tick: Int, focusAdd: Boolean) {
         }
     }
     LaunchedEffect(Unit) { if (focusAdd) focusReq.requestFocus() }
+    LaunchedEffect(lastDeleted) {
+        if (lastDeleted != null) {
+            delay(5_000)
+            lastDeleted = null
+        }
+    }
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notifOk = granted
@@ -250,14 +260,16 @@ fun NudgeScreen(tick: Int, focusAdd: Boolean) {
                             editing = t; text = t.title; due = t.dueAt; repeat = t.repeatDaily; preset = "custom"
                             focusReq.requestFocus()
                         },
-                        onDelete = { TaskActions.delete(ctx, t.id); changed() },
+                        onDelete = { lastDeleted = t; TaskActions.delete(ctx, t.id); changed() },
                     )
                 }
             }
             if (active.isEmpty()) {
                 item(key = "empty") {
                     Column(Modifier.padding(vertical = 48.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("✨", fontSize = 44.sp)
+                        Box(Modifier.size(64.dp).clip(CircleShape).background(Palette.mint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Check, null, tint = Palette.mint, modifier = Modifier.size(32.dp))
+                        }
                         Spacer(Modifier.height(10.dp))
                         Text("You're all clear", color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Text("Add a task below and it will ring when it's due.", color = Palette.sub, fontSize = 14.sp)
@@ -286,6 +298,24 @@ fun NudgeScreen(tick: Int, focusAdd: Boolean) {
                         Text(t.title, color = Palette.sub, fontSize = 14.sp, textDecoration = TextDecoration.LineThrough)
                     }
                 }
+            }
+        }
+        lastDeleted?.let { gone ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(14.dp)).background(Palette.cardHi)
+                    .padding(start = 16.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Deleted \"${gone.title}\"", color = Palette.text, fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                Text(
+                    "UNDO", color = Palette.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable(role = Role.Button) {
+                        TaskActions.update(ctx, gone)
+                        lastDeleted = null
+                        changed()
+                    }.padding(horizontal = 14.dp, vertical = 14.dp),
+                )
             }
         }
         Composer(
@@ -319,7 +349,7 @@ private fun Header(now: Long, doneToday: Int, leftToday: Int, pinned: Boolean, o
             Column(Modifier.weight(1f)) {
                 Text(
                     java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM").format(LocalDate.now()).uppercase(),
-                    color = Palette.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                    color = Palette.sub, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
                 )
                 Text(greet, color = Palette.text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             }
@@ -420,9 +450,8 @@ private fun TimelineRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(26.dp).clip(CircleShape).background(fill)
-                    .border(2.dp, if (checked) Palette.mint else tone, CircleShape)
-                    .clickable {
+                Modifier.size(48.dp).clip(CircleShape)
+                    .clickable(role = Role.Checkbox, onClickLabel = "Mark ${t.title} done") {
                         if (!checked) {
                             checked = true
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -431,9 +460,15 @@ private fun TimelineRow(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                if (checked) Icon(Icons.Default.Check, null, tint = Palette.bg, modifier = Modifier.size(15.dp))
+                Box(
+                    Modifier.size(26.dp).clip(CircleShape).background(fill)
+                        .border(2.dp, if (checked) Palette.mint else tone, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (checked) Icon(Icons.Default.Check, null, tint = Palette.bg, modifier = Modifier.size(15.dp))
+                }
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(4.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     t.title, color = if (checked) Palette.sub else Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Medium,
@@ -445,8 +480,8 @@ private fun TimelineRow(
                 ).joinToString(" · ")
                 if (sub.isNotEmpty()) Text(sub, color = if (late) Palette.warn else Palette.sub, fontSize = 12.sp)
             }
-            IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Default.Close, "Delete", tint = Palette.sub, modifier = Modifier.size(18.dp))
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Default.Close, "Delete ${t.title}", tint = Palette.sub, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -509,8 +544,10 @@ private fun Composer(
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Notifications, null, tint = Palette.accent, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
             Text(
-                "⏰ " + Fmt.day(due, now) + ", " + Fmt.time(due),
+                Fmt.day(due, now) + ", " + Fmt.time(due),
                 color = Palette.text, fontSize = 13.sp, modifier = Modifier.weight(1f),
             )
             Pill("Repeat daily", repeat, onRepeat)

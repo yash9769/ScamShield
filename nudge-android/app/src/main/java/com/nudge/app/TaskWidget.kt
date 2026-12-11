@@ -128,15 +128,20 @@ private fun WidgetContent(context: Context, open: List<Task>) {
 private fun WidgetRow(t: Task, now: Long) {
     val late = t.dueAt < now
     val tone = if (late) Palette.warn else Palette.accent
-    Row(GlanceModifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Image(
-            provider = ImageProvider(R.drawable.ic_circle),
-            contentDescription = "Mark done",
-            colorFilter = ColorFilter.tint(ColorProvider(tone)),
-            modifier = GlanceModifier.size(26.dp)
+    Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            GlanceModifier.size(44.dp)
                 .clickable(actionRunCallback<CompleteAction>(actionParametersOf(TaskIdKey to t.id))),
-        )
-        Spacer(GlanceModifier.width(10.dp))
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_circle),
+                contentDescription = "Mark ${t.title} done",
+                colorFilter = ColorFilter.tint(ColorProvider(tone)),
+                modifier = GlanceModifier.size(26.dp),
+            )
+        }
+        Spacer(GlanceModifier.width(4.dp))
         Column(GlanceModifier.defaultWeight()) {
             Text(
                 t.title,
@@ -149,7 +154,7 @@ private fun WidgetRow(t: Task, now: Long) {
             )
             Text(
                 if (late) Fmt.late(t.dueAt, now) else Fmt.short(t.dueAt, now),
-                style = TextStyle(color = ColorProvider(if (late) Palette.warn else Palette.sub), fontSize = 11.sp),
+                style = TextStyle(color = ColorProvider(if (late) Palette.warn else Palette.sub), fontSize = 12.sp),
             )
         }
     }
