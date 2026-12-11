@@ -74,7 +74,7 @@ private fun WidgetContent(context: Context, open: List<Task>) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(
                 GlanceModifier.defaultWeight()
-                    .clickable(actionStartActivity<MainActivity>())
+                    .clickable(actionStartActivity(Intent(context, MainActivity::class.java)))
             ) {
                 Text(
                     "Up next",
