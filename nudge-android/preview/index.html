@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Nudge UI preview</title>
+<meta name="claude:search" content="A static mockup of a dark-themed to-do app called Nudge shown as three phone screens: the in-app timeline with a quick-add bar, a home screen with a task widget, and a lock screen with a reminder alarm notification and a pinned task list. Resembles a Material 3 Android reminders app preview.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0D0E12;--card:#181A21;--hi:#242733;--acc:#8B7BFF;--mint:#4FE3B0;--warn:#FF6B7A;--tx:#F2F3F7;--sub:#8D93A5}
+*{box-sizing:border-box;margin:0}
+body{background:#1c1d24;font-family:Roboto,system-ui,sans-serif;color:var(--tx);padding:28px 16px}
+h1{text-align:center;font-size:20px;margin-bottom:4px}
+.note{text-align:center;color:var(--sub);font-size:13px;margin-bottom:26px}
+.row{display:flex;gap:28px;justify-content:center;flex-wrap:wrap}
+.col{text-align:center;color:var(--sub);font-size:13px}
+.phone{width:320px;height:660px;border-radius:38px;border:7px solid #000;background:var(--bg);overflow:hidden;position:relative;margin-bottom:10px;text-align:left}
+.sb{height:26px;font-size:12px;display:flex;justify-content:space-between;padding:7px 18px 0}
+.hd{padding:12px 18px 4px;display:flex;align-items:center}
+.hd h2{font-size:30px;flex:1}.hd small{display:block;color:var(--sub);font-size:13px;font-weight:400}
+.sw{background:var(--card);border-radius:50px;padding:5px 6px 5px 12px;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--acc)}
+.sw i{width:34px;height:20px;border-radius:10px;background:var(--acc);position:relative}.sw i:after{content:"";position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+.sec{font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--sub);margin:14px 18px 6px}
+.sec.l{color:var(--warn)}
+.t{display:flex;padding:0 14px}.tm{width:58px;font-size:11px;color:var(--sub);padding-top:16px;font-weight:500}
+.tm.l{color:var(--warn)}
+.ln{width:22px;position:relative}.ln:before{content:"";position:absolute;left:10px;top:0;bottom:0;width:2px;background:var(--hi)}
+.ln.f:before{top:20px}.ln.e:before{bottom:calc(100% - 20px)}
+.ln b{position:absolute;left:4px;top:15px;width:12px;height:12px;border-radius:50%;background:var(--acc)}.ln.w b{background:var(--warn)}
+.cd{flex:1;margin:0 0 9px 6px;background:var(--card);border-radius:18px;padding:10px 8px 10px 12px;display:flex;align-items:center;gap:11px}
+.ck{width:24px;height:24px;border-radius:50%;border:2px solid var(--acc);flex:none}.ck.w{border-color:var(--warn)}
+.cd div{flex:1;font-size:14px;font-weight:500}.cd small{display:block;font-size:11px;color:var(--sub);font-weight:400}.cd small.w{color:var(--warn)}
+.cd u{text-decoration:none;color:var(--sub);font-size:16px;padding:0 6px}
+.cmp{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:26px 26px 0 0;padding:14px 14px 18px}
+.in{display:flex;align-items:center;font-size:15px;color:var(--sub);margin-bottom:11px}.in span{flex:1}
+.go{width:40px;height:40px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:22px}
+.pl{display:flex;gap:6px;flex-wrap:wrap}.pl em{font-style:normal;font-size:12px;padding:7px 11px;border-radius:50px;background:var(--hi);color:var(--sub)}
+.pl em.s{background:var(--acc);color:#fff}
+.wh{display:flex;justify-content:space-between;margin-top:9px;font-size:12px;align-items:center}
+/* home */
+.home{background:linear-gradient(160deg,#2b2350,#0f1a2e 60%,#10222b);height:100%;padding:34px 12px}
+.wd{background:var(--bg);border-radius:24px;padding:14px;margin-top:8px}
+.wt{display:flex;align-items:center;margin-bottom:6px}.wt div{flex:1;font-weight:700;font-size:17px}.wt small{display:block;color:var(--sub);font-size:12px;font-weight:400}
+.pls{width:34px;height:34px;border-radius:50%;background:var(--acc);display:grid;place-items:center;font-size:20px;font-weight:700}
+.wr{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:14px;font-weight:500}.wr small{display:block;font-size:11px;color:var(--sub);font-weight:400}
+.wr .ck{width:26px;height:26px}
+.ic{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:26px;text-align:center;font-size:10px}
+.ic i{display:block;width:48px;height:48px;border-radius:15px;background:rgba(255,255,255,.14);margin:0 auto 4px}
+/* lock */
+.lock{background:linear-gradient(170deg,#1b1640,#2a1b3c 50%,#0e1c2c);height:100%;padding:34px 12px;text-align:center}
+.clk{font-size:68px;font-weight:300;line-height:1;margin-top:14px}.dt{font-size:14px;margin:4px 0 4px;color:#cfd2e0}
+.al{font-size:12px;color:#cfd2e0;margin-bottom:18px}
+.nt{background:rgba(30,30,40,.92);border-radius:22px;padding:12px 14px;text-align:left;margin-bottom:8px;font-size:13px}
+.nt .h{display:flex;gap:6px;color:#b7bbcc;font-size:11px;margin-bottom:4px;align-items:center}
+.nt .h b{width:14px;height:14px;border-radius:50%;border:2px solid #fff;display:inline-block}
+.nt h4{font-size:15px;margin-bottom:2px}.nt p{color:#c3c6d4;font-size:12px;line-height:1.55}
+.ab{display:flex;gap:18px;margin-top:9px;font-size:12px;font-weight:700;color:var(--acc);letter-spacing:.3px}
+</style></head><body>
+<h1>Nudge: UI preview</h1>
+<p class="note">A mockup drawn from the app's real colours and layout, not a screenshot from a phone.</p>
+<div class="row">
+
+<div class="col"><div class="phone">
+<div class="sb"><span>9:41</span><span>⏰ 5G ▮</span></div>
+<div class="hd"><h2>Nudge<small>Today · 4 to do</small></h2><div class="sw">🔒<i></i></div></div>
+<div class="sec l">OVERDUE</div>
+<div class="t"><div class="tm l">8:30 AM</div><div class="ln f e w"><b></b></div><div class="cd"><div class="ck w"></div><div>Take vitamins<small class="w">1h late · Repeats daily</small></div><u>✕</u></div></div>
+<div class="sec">TODAY</div>
+<div class="t"><div class="tm">12:30 PM</div><div class="ln f"><b></b></div><div class="cd"><div class="ck"></div><div>Send invoice to Priya</div><u>✕</u></div></div>
+<div class="t"><div class="tm">3:00 PM</div><div class="ln"><b></b></div><div class="cd"><div class="ck"></div><div>Call the landlord</div><u>✕</u></div></div>
+<div class="t"><div class="tm">8:00 PM</div><div class="ln e"><b></b></div><div class="cd"><div class="ck"></div><div>Pay electricity bill<small>Repeats daily</small></div><u>✕</u></div></div>
+<div class="sec">TOMORROW</div>
+<div class="t"><div class="tm">9:00 AM</div><div class="ln f e"><b></b></div><div class="cd"><div class="ck"></div><div>Renew car insurance</div><u>✕</u></div></div>
+<div class="cmp"><div class="in"><span>What do you need to do?</span><div class="go">+</div></div>
+<div class="pl"><em>+1 hr</em><em class="s">+3 hr</em><em>Tonight</em><em>Tmrw 9am</em><em>Pick…</em></div>
+<div class="wh"><span>⏰ Today, 12:45 PM</span><em style="font-style:normal;padding:7px 11px;border-radius:50px;background:var(--hi);color:var(--sub)">Repeat daily</em></div></div>
+</div>In the app</div>
+
+<div class="col"><div class="phone"><div class="home">
+<div class="wd"><div class="wt"><div>Up next<small>4 open</small></div><span class="pls">+</span></div>
+<div class="wr"><span class="ck w"></span><span>Take vitamins<small style="color:var(--warn)">1h late</small></span></div>
+<div class="wr"><span class="ck"></span><span>Send invoice to Priya<small>12:30 PM</small></span></div>
+<div class="wr"><span class="ck"></span><span>Call the landlord<small>3:00 PM</small></span></div>
+<div class="wr"><span class="ck"></span><span>Pay electricity bill<small>8:00 PM</small></span></div></div>
+<div class="ic"><div><i></i>Phone</div><div><i></i>Maps</div><div><i></i>Camera</div><div><i></i>Mail</div></div>
+</div></div>On the home screen (tap a circle to finish a task)</div>
+
+<div class="col"><div class="phone"><div class="lock">
+<div class="clk">11:42</div><div class="dt">Thursday, 11 December</div><div class="al">⏰ Thu 12:30 PM</div>
+<div class="nt"><div class="h"><b></b> NUDGE · now</div><h4>Send invoice to Priya</h4><p>Due 12:30 PM</p><div class="ab"><span>DONE</span><span>SNOOZE 10 MIN</span></div></div>
+<div class="nt"><div class="h"><b></b> NUDGE · up next</div><h4>Send invoice to Priya</h4><p>12:30 PM &nbsp; Send invoice to Priya<br>3:00 PM &nbsp; Call the landlord<br>8:00 PM &nbsp; Pay electricity bill<br>Fri 9:00 AM &nbsp; Renew car insurance</p></div>
+</div></div>On the lock screen (alarm + pinned list)</div>
+</div></body></html>
