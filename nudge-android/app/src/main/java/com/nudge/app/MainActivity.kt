@@ -14,6 +14,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,6 +56,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -66,7 +69,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -79,6 +88,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -200,8 +210,16 @@ fun NudgeScreen(tick: Int, focusAdd: Boolean) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Palette.bg).statusBarsPadding()) {
-        Header(now, active.size, pinned) {
+    val today = LocalDate.now()
+    val doneToday = doneList.count { it.doneAt > 0 && dateOf(it.doneAt) == today }
+    val leftToday = active.count { dateOf(it.dueAt) <= today }
+
+    Column(
+        Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Palette.bgTop, Palette.bg), endY = 1100f))
+            .statusBarsPadding()
+    ) {
+        Header(now, doneToday, leftToday, pinned) {
             pinned = it
             TaskStore.setPinned(ctx, it)
             Surfaces.refresh(ctx)
@@ -226,7 +244,7 @@ fun NudgeScreen(tick: Int, focusAdd: Boolean) {
                 item(key = "h$label") { SectionHeader(label, label == "Overdue") }
                 itemsIndexed(list, key = { _, t -> t.id }) { i, t ->
                     TimelineRow(
-                        t, now, first = i == 0, last = i == list.lastIndex,
+                        t, now, modifier = Modifier.animateItem(), first = i == 0, last = i == list.lastIndex,
                         onDone = { TaskActions.complete(ctx, t.id); changed() },
                         onEdit = {
                             editing = t; text = t.title; due = t.dueAt; repeat = t.repeatDaily; preset = "custom"
@@ -238,11 +256,12 @@ fun NudgeScreen(tick: Int, focusAdd: Boolean) {
             }
             if (active.isEmpty()) {
                 item(key = "empty") {
-                    Text(
-                        "Nothing pending.\nAdd a task below and it will ring when it's due.",
-                        color = Palette.sub, fontSize = 15.sp,
-                        modifier = Modifier.padding(32.dp).fillMaxWidth(),
-                    )
+                    Column(Modifier.padding(vertical = 48.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("✨", fontSize = 44.sp)
+                        Spacer(Modifier.height(10.dp))
+                        Text("You're all clear", color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("Add a task below and it will ring when it's due.", color = Palette.sub, fontSize = 14.sp)
+                    }
                 }
             }
             if (doneList.isNotEmpty()) {
@@ -283,32 +302,73 @@ fun NudgeScreen(tick: Int, focusAdd: Boolean) {
 }
 
 @Composable
-private fun Header(now: Long, openCount: Int, pinned: Boolean, onPinned: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("Nudge", color = Palette.text, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-            Text(
-                Fmt.day(now, now) + " · " + if (openCount == 0) "all clear" else "$openCount to do",
-                color = Palette.sub, fontSize = 14.sp,
-            )
+private fun Header(now: Long, doneToday: Int, leftToday: Int, pinned: Boolean, onPinned: (Boolean) -> Unit) {
+    val hour = java.time.LocalDateTime.now().hour
+    val greet = when {
+        hour < 5 -> "Still up?"
+        hour < 12 -> "Good morning"
+        hour < 17 -> "Good afternoon"
+        else -> "Good evening"
+    }
+    val total = doneToday + leftToday
+    val target = if (total == 0) 1f else doneToday.toFloat() / total
+    val progress by animateFloatAsState(target, label = "progress")
+
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM").format(LocalDate.now()).uppercase(),
+                    color = Palette.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                )
+                Text(greet, color = Palette.text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            }
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).background(Palette.card.copy(alpha = 0.8f))
+                    .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(50))
+                    .padding(start = 12.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Default.Lock, "Pin to lock screen", tint = if (pinned) Palette.accent else Palette.sub, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Switch(checked = pinned, onCheckedChange = onPinned, colors = SwitchDefaults.colors(checkedTrackColor = Palette.accent))
+            }
         }
+        Spacer(Modifier.height(14.dp))
         Row(
-            Modifier.clip(RoundedCornerShape(50)).background(Palette.card).padding(start = 12.dp, end = 4.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                .background(Brush.linearGradient(listOf(Palette.accent.copy(alpha = 0.30f), Palette.accent2.copy(alpha = 0.10f))))
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(22.dp))
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Default.Lock, null, tint = if (pinned) Palette.accent else Palette.sub, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Switch(
-                checked = pinned, onCheckedChange = onPinned,
-                colors = SwitchDefaults.colors(checkedTrackColor = Palette.accent),
-            )
+            Box(Modifier.size(60.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = 6.dp.toPx()
+                    val inset = Offset(w / 2, w / 2)
+                    val sz = Size(size.width - w, size.height - w)
+                    drawArc(Color.White.copy(alpha = 0.12f), -90f, 360f, false, inset, sz, style = Stroke(w))
+                    drawArc(Palette.mint, -90f, 360f * progress, false, inset, sz, style = Stroke(w, cap = StrokeCap.Round))
+                }
+                Text("$doneToday/$total", color = Palette.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text(
+                    if (leftToday == 0) "All done for today" else "$leftToday left today",
+                    color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    when {
+                        leftToday == 0 && total > 0 -> "Nice work. Enjoy the quiet."
+                        leftToday == 0 -> "Nothing planned. Add something below."
+                        pinned -> "Pinned to your lock screen"
+                        else -> "Tap a circle when it's done"
+                    },
+                    color = Palette.sub, fontSize = 13.sp,
+                )
+            }
         }
-    }
-    if (pinned) {
-        Text(
-            "Showing your list on the lock screen",
-            color = Palette.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 20.dp, bottom = 4.dp),
-        )
     }
 }
 
@@ -326,10 +386,15 @@ private fun SectionHeader(label: String, late: Boolean) {
 private fun TimelineRow(
     t: Task, now: Long, first: Boolean, last: Boolean,
     onDone: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    var checked by remember(t.id, t.dueAt) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val fill by animateColorAsState(if (checked) Palette.mint else Color.Transparent, label = "fill")
     val late = t.dueAt < now
     val tone = if (late) Palette.warn else Palette.accent
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Text(
             Fmt.time(t.dueAt),
             color = if (late) Palette.warn else Palette.sub,
@@ -350,15 +415,30 @@ private fun TimelineRow(
         Row(
             Modifier.weight(1f).padding(start = 6.dp, bottom = 10.dp)
                 .clip(RoundedCornerShape(18.dp)).background(Palette.card)
+                .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(18.dp))
                 .clickable(onClick = onEdit).padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(26.dp).clip(CircleShape).border(2.dp, tone, CircleShape).clickable(onClick = onDone),
-            )
+                Modifier.size(26.dp).clip(CircleShape).background(fill)
+                    .border(2.dp, if (checked) Palette.mint else tone, CircleShape)
+                    .clickable {
+                        if (!checked) {
+                            checked = true
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            scope.launch { delay(380); onDone() }
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (checked) Icon(Icons.Default.Check, null, tint = Palette.bg, modifier = Modifier.size(15.dp))
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(t.title, color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(
+                    t.title, color = if (checked) Palette.sub else Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                    textDecoration = if (checked) TextDecoration.LineThrough else null,
+                )
                 val sub = listOfNotNull(
                     if (late) Fmt.late(t.dueAt, now) else null,
                     if (t.repeatDaily) "Repeats daily" else null,
@@ -394,7 +474,7 @@ private fun Composer(
 ) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-            .background(Palette.card).navigationBarsPadding().imePadding()
+            .background(Palette.card).border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).navigationBarsPadding().imePadding()
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -415,7 +495,7 @@ private fun Composer(
                 IconButton(onClick = onCancelEdit) { Icon(Icons.Default.Close, "Cancel edit", tint = Palette.sub) }
             }
             Box(
-                Modifier.size(44.dp).clip(CircleShape).background(Palette.accent).clickable(onClick = onSubmit),
+                Modifier.size(46.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Palette.accent, Palette.accent2))).clickable(onClick = onSubmit),
                 contentAlignment = Alignment.Center,
             ) { Icon(if (editing) Icons.Default.Check else Icons.Default.Add, "Save", tint = Color.White) }
         }

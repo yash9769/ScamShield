@@ -7,6 +7,8 @@ import androidx.compose.ui.graphics.Color
 
 object Palette {
     val bg = Color(0xFF0D0E12)
+    val bgTop = Color(0xFF1A1536)
+    val accent2 = Color(0xFFB36CFF)
     val card = Color(0xFF181A21)
     val cardHi = Color(0xFF242733)
     val accent = Color(0xFF8B7BFF)
