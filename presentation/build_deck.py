@@ -234,20 +234,21 @@ arrow(s, xA + wA / 2, CY + NH / 2, xA + wA / 2, VY)
 
 # ───────────────────────── 5. Results ─────────────────────────
 s = new_slide("Results", 5,
-  "~75 s. We froze the rules, then wrote NEW messages: 59 English and 20 Hindi/Marathi/Hinglish. English: server rules "
-  "flagged 24 of 29 scams, phone rules 22 of 29. No genuine message was flagged (0 of 38). Hindi/Marathi is weak: 4 of 12. "
-  "Say plainly: self-written, small sets, no AI used in this test, tested on one physical phone, and detection outside "
-  "English is our main open problem. Conclusion: instant, explained verdicts on the phone, and 1930 is one tap away.")
-for i, (big, cap, col) in enumerate([("0 / 38", "false alarms on genuine messages", GREEN),
-                                     ("82.8%", "English scams flagged (server rules)", BLUE),
-                                     ("33.3%", "Hindi / Marathi scams flagged", RED)]):
+  "~75 s. We added shared English, Hindi, Marathi and Hinglish rules, then wrote 80 NEW scams (20 per language) after the "
+  "rules were done and scored them once. Server rules flagged 76% (before 41%): English 85%, Hindi 70%, Marathi 65%, "
+  "Hinglish 85%. Over 300 unseen scams: 30% to 73%. Say plainly: first-pass false alarms were 3.9% before fixes; popups "
+  "are strict, 0 false popups, but only about half of scams trigger one. Self-written sets, rules only, one phone."
+  )
+for i, (big, cap, col) in enumerate([("0", "false popups on 581 genuine messages", GREEN),
+                                     ("76%", "unseen scams flagged (was 41%)", BLUE),
+                                     ("25% → 70%", "Hindi scams flagged, before → after", AMBER)]):
     x = 1.4 + i * 10.55
     rect(s, x, 3.7, 10.0, 3.6, col, None, 1, MSO_SHAPE.ROUNDED_RECTANGLE, 0.08)
     text(s, x, 3.75, 10.0, 2.1, big, 48, "FFFFFF", True, PP_ALIGN.CENTER, MSO_ANCHOR.MIDDLE, gap=0)
     text(s, x + 0.2, 5.7, 9.6, 1.4, cap, 18, "FFFFFF", False, PP_ALIGN.CENTER, gap=0)
 cd = CategoryChartData()
-cd.categories = ["English · server (24/29)", "English · phone (22/29)", "Hindi/Marathi · server (4/12)", "Hindi/Marathi · phone (4/12)"]
-cd.add_series("Scams flagged (%)", (82.8, 75.9, 33.3, 33.3))
+cd.categories = ["English (17/20)", "Hindi (14/20)", "Marathi (13/20)", "Hinglish (17/20)"]
+cd.add_series("Scams flagged (%)", (85, 70, 65, 85))
 card(s, 1.4, 7.7, 20.2, 6.9)
 gf = s.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Cm(1.6), Cm(7.8), Cm(19.8), Cm(5.6), cd)
 ch = gf.chart; ch.has_legend = False; ch.has_title = False
@@ -256,21 +257,21 @@ ca, va = ch.category_axis, ch.value_axis
 ca.reverse_order = True; ca.format.line.color.rgb = rgb(LINE)
 va.maximum_scale = 100; va.minimum_scale = 0; va.has_major_gridlines = False; va.visible = False
 pl = ch.plots[0]; pl.gap_width = 40; pl.has_data_labels = True
-dl = pl.data_labels; dl.number_format = '0.0"%"'; dl.number_format_is_linked = False
+dl = pl.data_labels; dl.number_format = '0"%"'; dl.number_format_is_linked = False
 dl.position = XL_LABEL_POSITION.OUTSIDE_END; dl.font.size = Pt(18); dl.font.bold = True
-for i, col in enumerate([BLUE, "4A6FD1", RED, "D95D5D"]):
+for i, col in enumerate([BLUE, "4A6FD1", "4A6FD1", BLUE]):
     pt = pl.series[0].points[i]; pt.format.fill.solid(); pt.format.fill.fore_color.rgb = rgb(col)
-text(s, 1.8, 13.4, 19.4, 1.1, "Scams flagged (Suspicious or Scam), held-out messages.", 15, MUTE)
+text(s, 1.8, 13.4, 19.4, 1.1, "Scams flagged, never-seen set, first pass. Before: 65%, 25%, 25%, 50%.", 15, MUTE)
 card(s, 22.2, 7.7, 10.3, 6.9, accent=AMBER)
 text(s, 22.8, 7.85, 9.5, 1.1, "How we tested", 22, AMBER, True)
-text(s, 22.8, 9.0, 9.5, 5.5, ["59 English + 20 Hindi / Marathi / Hinglish messages",
-     "Written **after** the rules were frozen", "Rules only, no AI; ≈ 0.5 ms each",
+text(s, 22.8, 9.0, 9.5, 5.5, ["1,159 test messages in 4 languages",
+     "Last set written **after** the rules", "Rules only, no AI; ≈ 1.6 ms each",
      "**Self-written, small sets**"], 16, bullets=True, gap=6)
 card(s, 1.4, 15.0, 15.4, 3.2, "FFFFFF", RED)
-text(s, 1.8, 15.05, 14.7, 3.1, "**Limits:** small self-written sets; Hindi / Marathi weak (33%); one physical phone, no user study; free server sleeps.",
+text(s, 1.8, 15.05, 14.7, 3.1, "**Limits:** self-written sets; about a quarter of unseen scams missed; one physical phone, no user study; free server sleeps.",
      16, anchor=MSO_ANCHOR.MIDDLE, gap=0)
 card(s, 17.1, 15.0, 15.4, 3.2, "FFFFFF", GREEN)
-text(s, 17.5, 15.05, 14.7, 3.1, "**Conclusion:** instant, explained verdicts; 0 false alarms on 38 genuine messages; 1930 one tap away. **Next:** Indian-language rules, user study.",
+text(s, 17.5, 15.05, 14.7, 3.1, "**Conclusion:** instant, explained verdicts; unseen-scam recall 30% to 73%; 0 false popups; 1930 one tap away. **Next:** real messages, user study.",
      16, anchor=MSO_ANCHOR.MIDDLE, gap=0)
 
 # ───────────────────────── 9. References ─────────────────────────

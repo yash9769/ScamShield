@@ -63,19 +63,18 @@ never says Safe when it is unsure. Now my colleague will show the results."
 ## Speaker 3: Results, Limits and Conclusion (about 1 min 45 s)
 
 **Slide 6, Results (100 s)**
-"We froze the rules first. Then we wrote new messages that we had not used to tune them:
-fifty-nine in English and twenty in Hindi, Marathi and Hinglish.
-No genuine message was flagged: zero false alarms out of thirty-eight.
-In English, the server rules flagged twenty-four of twenty-nine scams, which is eighty-two
-point eight percent. The phone rules flagged twenty-two of twenty-nine, which is seventy-six
-percent. Each check takes about half a millisecond.
-Hindi and Marathi are our weak point: only four of twelve, thirty-three percent.
-We want to be honest about the limits. These are small, self-written sets. This test used
-rules only, with no AI. We tested on one physical phone and have not run a user study yet.
-Our free server sleeps when idle.
-In conclusion, ScamShield gives instant, explained verdicts on the phone, with no false
-alarms on our held-out genuine messages, and 1930 is one tap away. Next, we will add
-Indian-language rules with a proper labelled test set, and run a user study.
+"We added rules in English, Hindi, Marathi and Hinglish. Then we wrote eighty new scams,
+twenty per language, after the rules were done, and scored them once.
+The rules flagged seventy-six percent of them; before, it was forty-one percent.
+English reached eighty-five percent, Hindi seventy, Marathi sixty-five, Hinglish eighty-five.
+Over three unseen sets, three hundred scams, recall went from thirty to seventy-three percent.
+We want to be honest about the limits. About a quarter of unseen scams are still missed,
+and on the first pass some genuine messages were flagged, which we then fixed. The automatic
+popups are stricter: zero false popups on five hundred and eighty-one genuine messages,
+but only about half of scams trigger one. The sets are self-written, we used rules only,
+and we tested on one physical phone with no user study yet.
+In conclusion, ScamShield gives instant, explained verdicts on the phone, and 1930 is one
+tap away. Next, we will test on real, consented messages and run a user study.
 Thank you. We are happy to take your questions."
 
 **Slide 7**: leave it on screen during questions. Do not read it.
@@ -99,10 +98,10 @@ Practise with a stopwatch once. Rehearse the hand-offs: "my colleague will..."
 
 - **Where did the data come from?** We wrote it ourselves, modelled on documented Indian
   scam patterns. It is not a public benchmark, so we call the numbers indicative.
-- **Why is Hindi and Marathi so low?** The rules were written mostly in English. Indian-
-  language rules and a labelled test set are our first next step.
-- **Is the 82.8% reliable?** It is a small held-out set (29 scams), so treat it as an
-  indication, not a benchmark.
+- **Why is Hindi and Marathi so low?** Rules started English-only. We added Hindi and Marathi rules; they still
+  trail English (65-70% against 85%).
+- **Is the 76% reliable?** It is 80 self-written scams, so treat it as an indication, not a
+  benchmark. Real scams will differ.
 - **Does it work offline?** Text checks do. Image, voice and APK scans need the server.
 - **Why not just use AI for everything?** Rules are instant, free and private. AI is used
   only when the rules are unsure.

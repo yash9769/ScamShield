@@ -137,20 +137,26 @@ flow = f'''<svg viewBox="0 0 1100 1010" xmlns="http://www.w3.org/2000/svg" font-
 </svg>'''
 # the bar at the bottom is slim; make it taller via a second svg-less approach
 # ── Bar chart (SVG) ──────────────────────────────────────────────────────────
-def bar(y, label, value, color, n):
+def bar(y, label, value, color, n, old=None):
     w = 860 * value / 100
+    tick = ""
+    if old is not None:
+        ox = 860 * old / 100
+        tick = (f'<rect x="{ox-3}" y="{y+14}" width="6" height="70" fill="#16213a"/>'
+                f'<text x="{ox+10}" y="{y+10}" font-size="27" fill="#16213a">before {old:.0f}%</text>')
     return (f'<text x="0" y="{y+6}" font-size="35" font-weight="600" fill="#16213a">{label}</text>'
             f'<rect x="0" y="{y+22}" width="860" height="54" rx="12" fill="#e8ecf4"/>'
             f'<rect x="0" y="{y+22}" width="{w}" height="54" rx="12" fill="{color}"/>'
-            f'<text x="{min(w-14,840)}" y="{y+62}" text-anchor="end" font-size="38" font-weight="700" fill="#fff">{value:.1f}%</text>'
+            f'<text x="{min(w-14,840)}" y="{y+62}" text-anchor="end" font-size="38" font-weight="700" fill="#fff">{value:.0f}%</text>'
+            + tick +
             f'<text x="885" y="{y+62}" font-size="33" fill="#55627a">{n}</text>')
 chart = f'''<svg viewBox="0 0 1100 620" xmlns="http://www.w3.org/2000/svg" font-family="Plex, sans-serif">
-{bar(34,"English: server rules", 82.8, "#1e45b4", "24/29")}
-{bar(150,"English: phone rules", 75.9, "#4a6fd1", "22/29")}
-{bar(266,"Hindi / Marathi / Hinglish: server", 33.3, "#c62828", "4/12")}
-{bar(382,"Hindi / Marathi / Hinglish: phone", 33.3, "#d95d5d", "4/12")}
+{bar(34,"English", 85, "#1e45b4", "17/20", 65)}
+{bar(150,"Hindi", 70, "#2f5bc8", "14/20", 25)}
+{bar(266,"Marathi", 65, "#4a6fd1", "13/20", 25)}
+{bar(382,"Hinglish", 85, "#1e45b4", "17/20", 50)}
 <text x="0" y="540" font-size="31" fill="#55627a">Share of scam messages flagged (Suspicious or Scam).</text>
-<text x="0" y="580" font-size="31" fill="#55627a">Held-out messages, written after the rules were frozen.</text>
+<text x="0" y="580" font-size="31" fill="#55627a">Never-seen set: 20 scams per language, first pass, server rules.</text>
 </svg>'''
 
 def qr(url, cap):
@@ -172,7 +178,7 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
 <div class="col">
   <section><h2>Abstract</h2><div class="body">
    <p>Scam texts, fake KYC / UPI links, “digital arrest” calls and bad apps cost India crores. <b>ScamShield</b> is an Android app (Flutter) with a FastAPI server. A rule engine on the phone gives an instant <b>Safe / Suspicious / Scam</b> verdict with reasons, offline.</p>
-   <p>On 59 held-out English messages the server rules flagged <b>82.8%</b> of scams (phone 75.9%) with <b>0 false alarms</b>. On 20 Hindi / Marathi / Hinglish messages: only <b>33.3%</b>.</p>
+   <p>Rules in English, Hindi, Marathi and Hinglish were added. On 80 never-seen scams the rules flagged <b>76%</b> (before: 41%); Hindi rose from 25% to 70%. Tested on <b>1,159</b> messages in all.</p>
   </div></section>
 
   <section><h2>Introduction</h2><div class="body">
@@ -187,7 +193,7 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
   <section><h2>Objective</h2><div class="body"><ol style="padding-left:50px">
     <li>Give a clear verdict <b>with reasons</b>, on the phone, offline.</li>
     <li>Use the server and AI only when the rules are unsure.</li>
-    <li>Measure honestly on held-out messages, including non-English.</li>
+    <li>Measure honestly on unseen messages, including non-English.</li>
     <li>Guide the next step: call 1930, warn family, report.</li>
   </ol></div></section>
 
@@ -215,9 +221,9 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
   <section><h2>Experimental Details</h2><div class="body">
    <table>
     <tr><th>Set</th><th>Messages</th><th>Role</th></tr>
-    <tr><td class="k">Development</td><td>71 (41 scam, 30 genuine)</td><td>Tuning the rules</td></tr>
-    <tr><td class="k">Held-out, English</td><td>59 (29 scam, 30 genuine)</td><td>Written after rules froze</td></tr>
-    <tr><td class="k">Held-out, Hindi / Marathi / Hinglish</td><td>20 (12 scam, 8 genuine)</td><td>Written after rules froze</td></tr>
+    <tr><td class="k">Tuning set</td><td>221 (113 scam, 108 genuine)</td><td>Used to write rules</td></tr>
+    <tr><td class="k">Three later sets</td><td>844 (420 scam, 424 genuine)</td><td>Scored once, then gaps fixed</td></tr>
+    <tr><td class="k">Never-seen set</td><td>160 (80 scam, 80 genuine)</td><td>Written last, scored first</td></tr>
    </table>
    <ul>
     <li>Rules only, no AI: phone (Dart) and server (Python). Messages written by the team, not real victims.</li>
@@ -230,16 +236,17 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
    <div class="chart">{chart}</div>
    <table>
     <tr><th>Measure</th><th class="n">Result</th></tr>
-    <tr><td>False alarms (38 genuine, held-out)</td><td class="n k">0 / 38</td></tr>
-    <tr><td>Speed of server rules, per message</td><td class="n k">≈ 0.5 ms</td></tr>
-    <tr><td>Dev-set misses after new rules (tuning only)</td><td class="n k">14 → 0 / 12 → 0</td></tr>
+    <tr><td>First pass, 300 unseen scams (before → after)</td><td class="n k">30% → 73%</td></tr>
+    <tr><td>Genuine flagged, first pass (of 304)</td><td class="n k">3.9%</td></tr>
+    <tr><td>False popups on 581 genuine messages</td><td class="n k">0</td></tr>
+    <tr><td>Speed of rules, per message</td><td class="n k">≈ 1.6 ms</td></tr>
    </table>
   </div></section>
 
   <section><h2>Research Outcome</h2><div class="body"><ul>
-    <li><b>No genuine message flagged</b> in 38 held-out messages (small sample).</li>
-    <li><b>Recall depends on language:</b> 76–83% in English, 33% in Hindi / Marathi. The 6-language <i>interface</i> is not multilingual detection.</li>
-    <li><b>Phone and server rules differ</b> on 2 English messages: a parity bug to fix.</li>
+    <li><b>Popups stay strict:</b> 0 false popups, but only about half of scams trigger one.</li>
+    <li><b>Language gap is smaller, not gone:</b> 85% English, 65–70% Hindi / Marathi on unseen scams.</li>
+    <li><b>Phone and server now share one rule list</b> and agree on almost every message.</li>
   </ul></div></section>
 
   <section><h2>Limitations</h2><div class="body"><ul>
@@ -249,8 +256,8 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
   </ul></div></section>
 
   <section><h2>Conclusion</h2><div class="body">
-   <p>An on-phone rule engine gives instant, explained verdicts with no false alarms on our held-out messages, but recall is 76–83% in English and 33% in Hindi / Marathi.</p>
-   <p><b>Next:</b> Indian-language rules and test set, more devices, a user study, one shared rule set, WhatsApp screening.</p>
+   <p>Shared multilingual rules lift unseen-scam recall from 30% to 73%, with no false popups on our genuine messages. About a quarter of unseen scams are still missed.</p>
+   <p><b>Next:</b> real (consented) messages, more devices, a user study.</p>
   </div></section>
 </div>
 </main>
