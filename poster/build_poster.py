@@ -176,7 +176,7 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
   </div></section>
 
   <section><h2>Introduction</h2><div class="body">
-   <div class="hl"><b class="num">₹22,845 crore</b>lost to cyber fraud in India in 2024, 206% more than in 2023 (MHA, Lok Sabha reply)<span class="cite">[1]</span></div>
+   <div class="hl"><b class="num">₹22,495 crore</b>lost to cyber fraud in India in 2025, over 28 lakh complaints (provisional, MHA data)<span class="cite">[1]</span></div>
    <ul>
     <li>Scammers chat with victims and pose as family or officials<span class="cite">[2]</span>; “digital arrest” cost <b>₹1,935 crore</b> in 2024<span class="cite">[11]</span>.</li>
     <li>57% of urban internet users prefer Indian-language content<span class="cite">[7]</span>.</li>
@@ -265,7 +265,7 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
   </div></div>
   <div class="side">
     <div class="refs"><h3>References</h3>
-     <p>[1] “Indians lost Rs 22,845 crore to cyber fraud in 2024, a 206% rise from previous year: Centre,” Scroll.in, Jul. 2025 (MHA reply to Lok Sabha).</p>
+     <p>[1] “Cybercrime saw 24% spike in 2025, Indians lost Rs 22,495 crore, mainly in investment scams,” ThePrint, Feb. 2026 (provisional MHA/I4C figures; 2024: Rs 22,845 crore).</p>
      <p>[2] S. Agarwal, E. Harvey, E. Mariconti, G. Suarez-Tangil, M. Vasek, “‘Hey mum, I dropped my phone down the toilet’: Investigating Hi Mum and Dad SMS scams in the United Kingdom,” USENIX Security, 2025.</p>
      <p>[3] F. Chen, T. Wu, V. Nguyen, C. Rudolph, “SoK: Systematizing generation, characteristics, and defenses in LLM-generated phishing,” arXiv:2508.21457, 2025.</p>
      <p>[4] VirusTotal API v3 and Google Safe Browsing API documentation, accessed 2026.</p>

@@ -130,13 +130,13 @@ s.notes_slide.notes_text_frame.text = ("~10 s. Introduce yourself with the Slot 
 
 # ───────────────────────── 1. Introduction ─────────────────────────
 s = new_slide("Introduction", 1,
-  "~45 s. Say: Rs 22,845 crore was lost to cyber fraud in India in 2024. Victims have only seconds, scripts keep changing, "
+  "~45 s. Say: Rs 22,495 crore was lost to cyber fraud in India in 2025 (provisional). Victims have only seconds, scripts keep changing, "
   "and many people are more comfortable in Hindi or Marathi. ScamShield is a phone app: paste or scan a message, link, QR, "
   "number or file, get a Safe / Suspicious / Scam verdict with reasons, then a next safe step such as calling 1930. "
   "Say the features were tested on a physical Android phone.")
 rect(s, 1.4, 3.9, 14.6, 5.4, NAVY, None, 1, MSO_SHAPE.ROUNDED_RECTANGLE, 0.05)
-text(s, 1.8, 4.1, 13.8, 2.6, "₹22,845 crore", 58, GOLD, True)
-text(s, 1.8, 6.7, 13.8, 2.4, "lost to cyber fraud in India in 2024, about 206% more than in 2023^{[1]}", 24, "FFFFFF")
+text(s, 1.8, 4.1, 13.8, 2.6, "₹22,495 crore", 58, GOLD, True)
+text(s, 1.8, 6.7, 13.8, 2.4, "lost to cyber fraud in India in 2025, over 28 lakh complaints (provisional)^{[1]}", 24, "FFFFFF")
 text(s, 1.4, 9.7, 14.6, 1.2, "The problem", 28, BLUE, True)
 for i, t in enumerate(["Scammers chat with victims, pose as family or officials^{[2]}",
                        "Scripts keep changing: digital arrest, KYC, fake jobs",
@@ -276,7 +276,7 @@ text(s, 17.5, 15.05, 14.7, 3.1, "**Conclusion:** instant, explained verdicts; 0 
 # ───────────────────────── 9. References ─────────────────────────
 s = new_slide("References", 6, "Keep only if time allows. Do not read these out.")
 refs = [
- "[1] “Indians lost Rs 22,845 crore to cyber fraud in 2024, a 206% rise from previous year: Centre,” Scroll.in, Jul. 2025 (MHA reply, Lok Sabha).",
+ "[1] “Cybercrime saw 24% spike in 2025, Indians lost Rs 22,495 crore, mainly in investment scams,” ThePrint, Feb. 2026 (provisional MHA/I4C figures; 2024: Rs 22,845 crore).",
  "[2] S. Agarwal, E. Harvey, E. Mariconti, G. Suarez-Tangil, M. Vasek, “‘Hey mum, I dropped my phone down the toilet’: Investigating Hi Mum and Dad SMS scams in the United Kingdom,” USENIX Security, 2025.",
  "[3] F. Chen, T. Wu, V. Nguyen, C. Rudolph, “SoK: Systematizing generation, characteristics, and defenses in LLM-generated phishing,” arXiv:2508.21457, 2025.",
  "[4] VirusTotal API v3 and Google Safe Browsing API documentation, accessed 2026.",

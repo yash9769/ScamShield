@@ -16,8 +16,9 @@ Slide order: 1 Title, 2 Introduction, 3 Aims and Objectives, 4 Literature Review
 Our project is ScamShield: offline-first, explainable scam checking for Indian users."
 
 **Slide 2, Introduction (50 s)**
-"In 2024, Indians lost about twenty-two thousand eight hundred and forty-five crore
-rupees to cyber fraud. That is roughly two hundred and six percent more than in 2023.
+"In 2025, Indians lost about twenty-two thousand five hundred crore rupees to cyber
+fraud, across more than twenty-eight lakh complaints. That is the provisional figure
+from Home Ministry data.
 Why do people fall for it? They have only seconds to decide, under pressure. The
 scripts keep changing: digital arrest, KYC updates, fake jobs. And many people are
 more comfortable in Hindi or Marathi. ScamShield is a phone app. You paste or scan a
