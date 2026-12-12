@@ -55,7 +55,7 @@ main {{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:44px; min-height:0;
 section {{ background:#fff; border:3px solid var(--line); border-radius:30px; overflow:hidden; flex:none; }}
 section > h2 {{ font-size:58px; font-weight:700; padding:10px 34px; background:var(--blue); color:#fff; letter-spacing:.2px; }}
 section > h2 small {{ font-size:42px; font-weight:500; opacity:.85; margin-left:14px; }}
-.body {{ padding:16px 34px 20px; font-size:37px; line-height:1.28; }}
+.body {{ padding:14px 32px 16px; font-size:34px; line-height:1.25; }}
 .body p + p {{ margin-top:12px; }}
 .body ul {{ padding-left:46px; }}
 .body li {{ margin:6px 0; }}
@@ -64,20 +64,20 @@ section > h2 small {{ font-size:42px; font-weight:500; opacity:.85; margin-left:
 .hl b.num {{ font-size:68px; color:var(--blue); line-height:1; display:block; }}
 .warn {{ background:#fff4e5; border-left:10px solid var(--amber); }}
 .red {{ color:var(--red); font-weight:600; }}
-table {{ width:100%; border-collapse:collapse; font-size:33px; line-height:1.24; margin:6px 0; }}
+table {{ width:100%; border-collapse:collapse; font-size:31px; line-height:1.24; margin:6px 0; }}
 th {{ background:var(--blue2); text-align:left; padding:8px 12px; font-weight:600; border-bottom:3px solid var(--line); }}
 td {{ padding:8px 12px; border-bottom:2px solid var(--line); vertical-align:top; }}
 td.n, th.n {{ text-align:right; white-space:nowrap; }}
 .k {{ font-weight:600; }}
 .cite {{ color:var(--blue); font-weight:600; font-size:.8em; vertical-align:super; }}
-.flow svg {{ width:100%; height:auto; display:block; margin:0 auto; }}
+.flow svg {{ width:66%; height:auto; display:block; margin:0 auto; }}
 .chart svg {{ width:100%; height:auto; display:block; }}
 .bottom {{ display:grid; grid-template-columns:auto 1fr; gap:44px; }}
 .shots {{ background:#fff; border:3px solid var(--line); border-radius:30px; padding:26px 36px 24px; }}
 .shots h2 {{ font-size:54px; margin-bottom:12px; }}
-.phones {{ display:grid; grid-template-columns:repeat(5,380px); gap:24px; }}
+.phones {{ display:grid; grid-template-columns:repeat(6,360px); gap:20px; }}
 figure.phone {{ text-align:center; }}
-.screen {{ border:9px solid #111; border-radius:40px; overflow:hidden; background:#111; max-height:470px; }}
+.screen {{ border:9px solid #111; border-radius:36px; overflow:hidden; background:#111; }}
 .screen img {{ width:100%; display:block; }}
 figcaption {{ font-size:34px; margin-top:12px; font-weight:600; line-height:1.25; }}
 .side {{ display:grid; grid-template-rows:1fr; gap:26px; }}
@@ -212,11 +212,16 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
 <div class="col">
   <section><h2>Methodology <small>3-layer pipeline</small></h2><div class="body flow">{flow}</div></section>
 
-  <section><h2>Methodology: Rule Engine</h2><div class="body"><ul>
-   <li><b>20+ rule families</b> score a message 0–100: urgency, OTP requests, impersonation, <b>look-alike links</b> (micrisoft.com), <b>“digital arrest”</b>, advance fees, .apk files, family emergencies.</li>
-   <li><b>Thresholds:</b> 0–29 <span class="pill" style="background:var(--green)">Safe</span> 30–64 <span class="pill" style="background:var(--amber)">Suspicious</span> 65+ <span class="pill" style="background:var(--red)">Scam</span>. Every reason is shown.</li>
-   <li><b>Privacy:</b> history and Safe Vault stay on the phone; DPDP Act 2023<span class="cite">[5]</span>.</li>
-  </ul></div></section>
+  <section><h2>Methodology: Inputs and Rule Engine</h2><div class="body">
+   <ul>
+    <li><b>Message / SMS:</b> typed, pasted or received (with the sender id). <b>Link / QR:</b> the URL is read, then checked for look-alikes and reputation<span class="cite">[4]</span>.</li>
+    <li><b>Voice note:</b> speech-to-text (Whisper) on the server. <b>Screenshot:</b> OCR on the server. Both then use the same text rules.</li>
+    <li><b>App (.apk):</b> permissions and file hash. <b>Phone number:</b> format, country, user reports; never labelled “safe”.</li>
+    <li><b>Shared rule list:</b> 65 concepts in English, Hindi, Marathi and Hinglish, combined by 42 rules plus 20+ older rule families (urgency, OTP, impersonation, “digital arrest”, advance fees, family emergencies). Look-alike links (micrisoft.com) are caught too. One file builds both Dart and Python code.</li>
+    <li><b>Caps for genuine texts:</b> delivered OTPs, due reminders and alerts stay at or below 20.</li>
+    <li><b>Thresholds:</b> 0–29 <span class="pill" style="background:var(--green)">Safe</span> 30–64 <span class="pill" style="background:var(--amber)">Suspicious</span> 65+ <span class="pill" style="background:var(--red)">Scam</span>; every reason is shown.</li>
+    <li><b>Privacy:</b> history and Safe Vault stay on the phone; DPDP Act 2023<span class="cite">[5]</span>.</li>
+   </ul></div></section>
 
   <section><h2>Experimental Details</h2><div class="body">
    <table>
@@ -226,7 +231,7 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
     <tr><td class="k">Never-seen set</td><td>160 (80 scam, 80 genuine)</td><td>Written last, scored first</td></tr>
    </table>
    <ul>
-    <li>Rules only, no AI: phone (Dart) and server (Python). Messages written by the team, not real victims.</li>
+    <li>Rules only, no AI. Messages written by the team, not real victims.</li>
    </ul>
   </div></section>
 </div>
@@ -264,11 +269,12 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
 
 <div class="bottom">
   <div class="shots"><h2>The app (real screenshots)</h2><div class="phones">
-    {ph('shot_home','Home: check a message, app, QR or file')}
-    {ph('shot_scan','Scam verdict with reasons, Warn my family')}
-    {ph('shot_simple','Simple Mode: read aloud, 6 languages')}
-    {ph('shot_number','Check a phone number: warnings, never “safe”')}
-    {ph('shot_vault','Safe Vault: PIN, fingerprint, auto-lock')}
+    {ph('shot_home','Home: check a message, app or QR')}
+    {ph('shot_scan','Scam verdict with reasons')}
+    {ph('shot_simple','Simple Mode: big text, read aloud')}
+    {ph('shot_number','Phone number check: never “safe”')}
+    {ph('shot_learn','Learn: practice quiz and lessons')}
+    {ph('shot_module','New lesson: safe banking habits')}
   </div></div>
   <div class="side">
     <div class="refs"><h3>References</h3>

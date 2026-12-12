@@ -1,6 +1,8 @@
 {
  "concepts": {
   "AMOUNT": [
+   "re:\\b\\d{1,3}(,\\d{2,3})+\\b",
+   "re:\\d{3,6}\\s*(daily|per day|a day|roz|रोज़|रोज|दररोज|हर दिन|प्रति दिन|per hour|हर घंटे|तासाला|प्रति तास)",
    "re:(rs\\.?|₹|inr)\\s?\\d",
    "re:\\d[\\d,]*\\s?(rs\\b|rupees?|rupay\\w*|₹|/-)",
    "रुपय",
@@ -51,7 +53,7 @@
    "9 दब",
    "9 दाब",
    "re:\\b[6-9]\\d{9}\\b",
-   "re:\\b[6-9]\\dx{4,}\\d*",
+   "re:\\b[6-9][\\dx]{0,2}x{4,}\\d*",
    "re:\\+\\d{1,3}[\\s-]?\\d"
   ],
   "URGENT": [
@@ -309,6 +311,9 @@
    "पंजीकरण",
    "नोंदणी",
    "deposit",
+   "डिपॉजिट",
+   "डिपॉझिट",
+   "डिपॉज़िट",
    "जमा करें",
    "जमा करो",
    "जमा करा",
@@ -496,6 +501,8 @@
    "data entry",
    "डाटा एंट्री",
    "डेटा एंट्री",
+   "work from home",
+   "वर्क फ्रॉम होम",
    "नौकरी का ऑफर",
    "नोकरीची ऑफर",
    "naukri",
@@ -634,6 +641,11 @@
    "आरबीआय",
    "mumbai crime",
    "crime branch",
+   "क्राइम ब्रांच",
+   "क्राईम ब्रांच",
+   "सायबर सेल",
+   "साइबर सेल",
+   "cyber cell",
    "ed officer",
    "थाना"
   ],
@@ -702,7 +714,10 @@
    "सर्वांना",
    "viral",
    "वायरल",
-   "contacts"
+   "contacts",
+   "कॉन्टैक्ट",
+   "कॉन्टॅक्ट",
+   "contacts ko"
   ],
   "OTPWORD": [
    "otp$",
@@ -1136,6 +1151,49 @@
    "वैधता",
    "plan will expire"
   ],
+  "PRESSKEY": [
+   "press 1",
+   "press 9",
+   "press 2",
+   "1 दबाएं",
+   "1 दबाओ",
+   "9 दबाएं",
+   "1 दाबा",
+   "9 दाबा",
+   "1 dabao",
+   "9 dabao",
+   "1 दबायें"
+  ],
+  "FEEWORD": [
+   "processing fee",
+   "processing charge",
+   "प्रोसेसिंग",
+   "प्रक्रिया शुल्क",
+   "प्रक्रिया फी",
+   "handling fee",
+   "हैंडलिंग",
+   "registration fee",
+   "registration charge",
+   "पंजीकरण शुल्क",
+   "नोंदणी शुल्क",
+   "नोंदणी फी",
+   "file charge",
+   "फाइल चार्ज",
+   "claim fee",
+   "joining kit",
+   "release fee",
+   "verification fee",
+   "form fee",
+   "फॉर्म शुल्क",
+   "फॉर्म फी",
+   "transfer charge",
+   "ट्रांसफर चार्ज",
+   "ट्रान्सफर चार्ज",
+   "shipping",
+   "शिपिंग",
+   "token amount",
+   "टोकन"
+  ],
   "MAINT": [
    "maintenance",
    "रखरखाव",
@@ -1326,7 +1384,9 @@
    "any": [
     "AMOUNT",
     "LINK",
-    "CALLTO"
+    "CALLTO",
+    "TELLNOONE",
+    "SENDMONEY"
    ],
    "none": [
     "OTP_DELIVERED"
@@ -1884,6 +1944,66 @@
    "label": "Upfront Fee Demand",
    "points": 30,
    "all": [
+    "FEEWORD",
+    "AMOUNT"
+   ],
+   "any": [],
+   "none": [
+    "OTP_DELIVERED",
+    "OFFICIALAPP"
+   ],
+   "desc": "Asks for a processing, handling or registration fee before you receive anything. Real prizes, loans, refunds and jobs never need this.",
+   "icon": "financial",
+   "needs_link": false
+  },
+  {
+   "label": "Press-a-key trick",
+   "points": 35,
+   "all": [
+    "PRESSKEY",
+    "AMOUNT"
+   ],
+   "any": [],
+   "none": [],
+   "desc": "Cold calls and messages that say 'press 1' about a large charge are used to connect you to a fake bank officer.",
+   "icon": "urgency",
+   "needs_link": false
+  },
+  {
+   "label": "Urgent money request from \"family\"",
+   "points": 40,
+   "all": [
+    "FAMILY",
+    "SENDMONEY",
+    "AMOUNT",
+    "TELLNOONE"
+   ],
+   "any": [],
+   "none": [],
+   "desc": "A relative asking for money and telling you not to tell anyone. Call them on their usual number first.",
+   "icon": "manipulation",
+   "needs_link": false
+  },
+  {
+   "label": "Urgent money request from \"family\"",
+   "points": 40,
+   "all": [
+    "FAMILY",
+    "SENDMONEY",
+    "AMOUNT",
+    "REFUNDABLE",
+    "EMERGENCY"
+   ],
+   "any": [],
+   "none": [],
+   "desc": "A relative in trouble who promises to repay quickly. Call them on their usual number first.",
+   "icon": "manipulation",
+   "needs_link": false
+  },
+  {
+   "label": "Upfront Fee Demand",
+   "points": 30,
+   "all": [
     "TOWER",
     "FEE_STRICT",
     "AMOUNT"
@@ -1982,6 +2102,21 @@
    "max": 20,
    "unless_link": true,
    "unless_rule": true
+  }
+ ],
+ "boosts": [
+  {
+   "label": "Time pressure with a way to act",
+   "points": 15,
+   "all": [
+    "URGENT"
+   ],
+   "any": [
+    "LINK",
+    "CALLTO",
+    "SENDMONEY"
+   ],
+   "desc": "Urgent wording plus a link, number or payment request: the combination scammers use to stop you thinking."
   }
  ]
 }

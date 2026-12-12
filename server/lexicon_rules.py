@@ -66,3 +66,9 @@ def cap_for(c: set, has_real_link: bool, any_rule: bool):
             continue
         return cap["max"]
     return None
+
+
+def boosts_for(c: set):
+    """Extra points when a rule has already fired and pressure + a way to act are present."""
+    return [b for b in _SPEC.get("boosts", [])
+            if all(x in c for x in b["all"]) and (not b["any"] or any(x in c for x in b["any"]))]

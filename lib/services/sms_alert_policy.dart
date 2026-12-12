@@ -96,7 +96,10 @@ class SmsAlertPolicy {
     final hard = hardSignalCount(local);
     final needed = isRegisteredSender(sender) ? 2 : 1;
 
-    final alert = !allowlisted && (localScam || remoteScam) && hard >= needed;
+    // Two different hard signals at 40+ is as convincing as one at 50+.
+    final twoSignals = local.riskScore >= 40 && hard >= 2;
+    final alert =
+        !allowlisted && (localScam || remoteScam || twoSignals) && hard >= needed;
     if (alert) return SmsAlertDecision(alert: true, result: base);
 
     if (base.classification != ScamClassification.scam) {

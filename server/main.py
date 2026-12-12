@@ -954,6 +954,13 @@ def heuristic_analyze(text: str) -> AnalysisResult:
     if {r.label for r in reasons} == {"Financial Keywords Detected"}:
         # Bank words alone ("credit card", "PIN", "account") are not a scam signal.
         score = min(score, 25)
+    if lex_added and "OTP_DELIVERED" not in lex_concepts:
+        for bst in lexicon_rules.boosts_for(lex_concepts):
+            if bst["label"] in seen:
+                continue
+            seen.add(bst["label"]); score += bst["points"]
+            reasons.append(DetectionReason(label=bst["label"], description=bst["desc"],
+                scoreContribution=bst["points"], iconCategory=IconCategory.urgency))
     lex_cap = lexicon_rules.cap_for(lex_concepts, has_link, lex_added or bool(extra_hit_labels))
     if lex_cap is not None:
         score = min(score, lex_cap)

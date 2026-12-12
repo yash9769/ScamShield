@@ -67,4 +67,12 @@ class LexiconRules {
     }
     return null;
   }
+
+  static List<Map<String, dynamic>> boosts(Set<String> c) => [
+        for (final b in kLexiconBoosts)
+          if ((b['all'] as List).cast<String>().every(c.contains) &&
+              ((b['any'] as List).isEmpty ||
+                  (b['any'] as List).cast<String>().any(c.contains)))
+            b,
+      ];
 }

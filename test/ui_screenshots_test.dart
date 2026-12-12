@@ -207,6 +207,46 @@ void main() {
     (t) => shoot(t, 'learn', const LearnScreen(), size: tall),
   );
   testWidgets(
+    'learn_module_money',
+    skip: skip,
+    (t) async {
+      await shoot(
+        t,
+        'learn_module_money',
+        const LearnScreen(),
+        size: const Size(393, 1500),
+        act: (t) async {
+          final card = find.text('Safe Banking Habits');
+          await t.ensureVisible(card);
+          await t.tap(card);
+          await t.pump();
+        },
+      );
+    },
+  );
+  // Poster set: one phone screen each, uncropped, all the same size.
+  const phone = Size(393, 720);
+  testWidgets('p_home', skip: skip,
+      (t) => shoot(t, 'p_home', const MainNavigation(), size: phone));
+  testWidgets('p_scan', skip: skip,
+      (t) => shoot(t, 'p_scan', const ScanScreen(), size: phone,
+          act: (t) => scan(t, _scamText)));
+  testWidgets('p_learn', skip: skip,
+      (t) => shoot(t, 'p_learn', const LearnScreen(), size: phone,
+          act: (t) async {
+            final sc = t.state<ScrollableState>(find.byType(Scrollable).first);
+            sc.position.jumpTo(sc.position.maxScrollExtent);
+            await t.pump();
+          }));
+  testWidgets('p_module', skip: skip,
+      (t) => shoot(t, 'p_module', const LearnScreen(), size: phone,
+          act: (t) async {
+            final card = find.text('Safe Banking Habits');
+            await t.ensureVisible(card);
+            await t.tap(card);
+            await t.pump();
+          }));
+  testWidgets(
     'breach',
     skip: skip,
     (t) => shoot(t, 'breach', const BreachScreen()),

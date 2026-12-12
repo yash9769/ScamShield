@@ -640,6 +640,23 @@ class ScamDetector {
       );
     }
 
+    if (lexAdded && !lexConcepts.contains('OTP_DELIVERED')) {
+      for (final b in LexiconRules.boosts(lexConcepts)) {
+        final label = b['label'] as String;
+        if (!extraLabels.add(label)) continue;
+        final pts = b['points'] as int;
+        score += pts;
+        reasons.add(
+          DetectionReason(
+            label: label,
+            description: b['desc'] as String,
+            scoreContribution: pts,
+            iconCategory: IconCategory.urgency,
+          ),
+        );
+      }
+    }
+
     // ── 6. Manipulation keywords ─────────────────────────────────────────
     final manipHits = _hits(_manipulationKeywords, lower);
     if (manipHits.isNotEmpty) {
