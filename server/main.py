@@ -22,6 +22,7 @@ from typing import List, Optional
 from urllib.parse import urlparse
 
 import httpx
+import phone_lookup
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
@@ -285,6 +286,7 @@ MAX_BATCH_FILES = 20
 # See ai_providers.py for the chain, the verdict cache and the "only when
 # unsure" rule that keep the server inside the free tiers.
 import ai_providers  # noqa: E402
+import lexicon_rules  # noqa: E402
 import lookalike  # noqa: E402
 import client_reports  # noqa: E402
 
@@ -489,6 +491,11 @@ class ReputationResponse(BaseModel):
     category: Optional[str] = None
     first_reported: Optional[str] = None
     last_reported: Optional[str] = None
+    # Optional outside check (phone numbers only, only when a key is set).
+    external_provider: Optional[str] = None
+    external_score: Optional[int] = None
+    external_flags: List[str] = []
+    external_flagged: bool = False
 
 class VerdictAgreement(str, Enum):
     # The verdict was right.
@@ -894,6 +901,7 @@ def heuristic_analyze(text: str) -> AnalysisResult:
         (_EMERGENCY_A_RE.search(text) is not None and _EMERGENCY_B_RE.search(text) is not None,
          40, 'Urgent money request from "family"', 'A relative or friend in trouble who needs money sent right now, on an unfamiliar number or UPI id. Call them on their usual number before sending anything.', IconCategory.manipulation, None),
     ]
+    extra_hit_labels = []
     for hit, pts, label, desc, icon, needs in extra:
         if not hit:
             continue
@@ -902,8 +910,22 @@ def heuristic_analyze(text: str) -> AnalysisResult:
         if needs == 'link_or_reasons' and not (has_link or reasons):
             continue
         score += pts
+        extra_hit_labels.append(label)
         reasons.append(DetectionReason(label=label, description=desc,
             scoreContribution=pts, iconCategory=icon))
+
+    # Multilingual rules (Hindi, Marathi, Hinglish and more English), shared with the phone.
+    lex_rules, lex_concepts = lexicon_rules.fired_rules(text)
+    seen = {r.label for r in reasons}
+    lex_added = False
+    for r in lex_rules:
+        lex_added = True
+        if r["label"] in seen:
+            continue
+        seen.add(r["label"])
+        score += r["points"]
+        reasons.append(DetectionReason(label=r["label"], description=r["desc"],
+            scoreContribution=r["points"], iconCategory=getattr(IconCategory, r["icon"])))
 
     manip = _keyword_hits(MANIPULATION_KW, lower)
     if manip:
@@ -934,6 +956,20 @@ def heuristic_analyze(text: str) -> AnalysisResult:
     if (_DELIVERED_OTP_RE.search(text) and _DO_NOT_SHARE_RE.search(text)
             and not _asks_for_otp(text) and not has_link):
         score = min(score, 20)
+
+    if {r.label for r in reasons} == {"Financial Keywords Detected"}:
+        # Bank words alone ("credit card", "PIN", "account") are not a scam signal.
+        score = min(score, 25)
+    if lex_added and "OTP_DELIVERED" not in lex_concepts:
+        for bst in lexicon_rules.boosts_for(lex_concepts):
+            if bst["label"] in seen:
+                continue
+            seen.add(bst["label"]); score += bst["points"]
+            reasons.append(DetectionReason(label=bst["label"], description=bst["desc"],
+                scoreContribution=bst["points"], iconCategory=IconCategory.urgency))
+    lex_cap = lexicon_rules.cap_for(lex_concepts, has_link, lex_added or bool(extra_hit_labels))
+    if lex_cap is not None:
+        score = min(score, lex_cap)
 
     score = min(score, 100)
 
@@ -1320,6 +1356,10 @@ def _is_android_package(contents: bytes) -> bool:
         return False
 
 
+# Longest the optional online lookups may take, all together, before a scan
+# answers without them.
+ONLINE_CHECK_BUDGET = float(os.getenv("ONLINE_CHECK_BUDGET", "8"))
+
 async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
     with open(apk_path, "rb") as f:
         raw = f.read()
@@ -1413,7 +1453,7 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
     rules = get_yara_rules()
     if rules:
         try:
-            matches = await asyncio.to_thread(rules.match, data=blob, timeout=60)
+            matches = await asyncio.to_thread(rules.match, data=blob, timeout=20)
             yara_matches = [m.rule for m in matches]
         except Exception as e:
             logger.warning(f"YARA error: {e}")
@@ -1422,50 +1462,60 @@ async def analyze_apk_file(apk_path: str, file_size: int) -> dict:
         risk_factors.append(f"YARA malware signatures: {', '.join(yara_matches)}."); score += pts
         risk_breakdown.append({"factor": f"YARA signatures matched: {', '.join(yara_matches)}", "points": pts, "category": "yara"})
 
-    # 6. VirusTotal hash lookup (real key)
-    vt_result = await vt_lookup_hash(sha256)
+    # 6-8. Online lookups (VirusTotal, Safe Browsing, domain history) are
+    # independent, so they run together under one shared time budget instead of
+    # one after another. A slow or unreachable service used to add up to ~30 s
+    # to every scan; now it costs at most ONLINE_CHECK_BUDGET seconds and is
+    # reported as "not checked" rather than holding the answer back.
+    hostnames: List[str] = []
+    seen_hosts = set()
+    for u in urls[:10]:
+        try:
+            host = urlparse(u if "://" in u else f"http://{u}").hostname
+        except ValueError:
+            host = None
+        if host and host not in seen_hosts and DOMAIN_RE.fullmatch(host):
+            seen_hosts.add(host)
+            hostnames.append(host)
+        if len(hostnames) >= 3:
+            break
+
+    async def _budgeted(coro, fallback):
+        try:
+            return await asyncio.wait_for(coro, timeout=ONLINE_CHECK_BUDGET)
+        except Exception as e:
+            logger.warning(f"Online check skipped: {type(e).__name__}")
+            return fallback
+
+    vt_fallback = {"malicious": 0, "suspicious": 0, "checked": False, "note": "VirusTotal did not answer in time."}
+    gsb_fallback = [{"url": u, "malicious": False, "note": "Safe Browsing did not answer in time.", "checked": False} for u in urls[:10]]
+    vt_result, gsb_results, domain_intel_results = await asyncio.gather(
+        _budgeted(vt_lookup_hash(sha256), vt_fallback),
+        _budgeted(gsb_lookup_urls(urls[:10]), gsb_fallback) if urls else asyncio.sleep(0, result=[]),
+        _budgeted(asyncio.gather(*(domain_intel(h) for h in hostnames)), []) if hostnames else asyncio.sleep(0, result=[]),
+    )
+    domain_intel_results = list(domain_intel_results)
+
     if vt_result.get("malicious", 0) > 0:
         pts = min(vt_result["malicious"] * 5, 40)
         risk_factors.append(f"VirusTotal: {vt_result['malicious']} vendor(s) flagged as malicious.")
         score += pts
         risk_breakdown.append({"factor": f"VirusTotal: {vt_result['malicious']} malicious detections", "points": pts, "category": "virustotal"})
 
-    # 7. Google Safe Browsing on embedded URLs (real key)
-    gsb_results: List[dict] = []
-    if urls:
-        gsb_results = await gsb_lookup_urls(urls[:10])
-        gsb_flagged = [r for r in gsb_results if r.get("malicious")]
-        if gsb_flagged:
-            pts = min(len(gsb_flagged) * 15, 40)
-            risk_factors.append(f"Google Safe Browsing: {len(gsb_flagged)} embedded URL(s) flagged as dangerous.")
-            score += pts
-            risk_breakdown.append({"factor": f"Safe Browsing: {len(gsb_flagged)} dangerous URL(s)", "points": pts, "category": "safe_browsing"})
+    gsb_flagged = [r for r in gsb_results if r.get("malicious")]
+    if gsb_flagged:
+        pts = min(len(gsb_flagged) * 15, 40)
+        risk_factors.append(f"Google Safe Browsing: {len(gsb_flagged)} embedded URL(s) flagged as dangerous.")
+        score += pts
+        risk_breakdown.append({"factor": f"Safe Browsing: {len(gsb_flagged)} dangerous URL(s)", "points": pts, "category": "safe_browsing"})
 
-    # 8. Domain intelligence on embedded URLs — free, keyless (crt.sh + RDAP).
-    # Capped at 3 unique hostnames to bound scan latency.
-    domain_intel_results: List[dict] = []
-    if urls:
-        hostnames: List[str] = []
-        seen_hosts = set()
-        for u in urls[:10]:
-            try:
-                host = urlparse(u if "://" in u else f"http://{u}").hostname
-            except ValueError:
-                host = None
-            if host and host not in seen_hosts and DOMAIN_RE.fullmatch(host):
-                seen_hosts.add(host)
-                hostnames.append(host)
-            if len(hostnames) >= 3:
-                break
-        if hostnames:
-            domain_intel_results = list(await asyncio.gather(*(domain_intel(h) for h in hostnames)))
-            unproven = [d for d in domain_intel_results if d["newly_registered_or_unproven"]]
-            if unproven:
-                pts = min(len(unproven) * 10, 20)
-                names = ", ".join(d["domain"] for d in unproven)
-                risk_factors.append(f"Newly-registered or certificate-history-free domain(s): {names}.")
-                score += pts
-                risk_breakdown.append({"factor": f"Unproven domain(s): {names}", "points": pts, "category": "domain_intel"})
+    unproven = [d for d in domain_intel_results if d.get("newly_registered_or_unproven")]
+    if unproven:
+        pts = min(len(unproven) * 10, 20)
+        names = ", ".join(d["domain"] for d in unproven)
+        risk_factors.append(f"Newly-registered or certificate-history-free domain(s): {names}.")
+        score += pts
+        risk_breakdown.append({"factor": f"Unproven domain(s): {names}", "points": pts, "category": "domain_intel"})
 
     score = max(0, min(100, score))
     level = ("CRITICAL" if score >= 75 else "HIGH" if score >= 50 else "MEDIUM" if score >= 30 else "LOW")
@@ -1675,6 +1725,12 @@ async def analyze_voice(request: Request, file: UploadFile = File(...)):
     return result
 
 _ocr_languages: Optional[str] = None
+OCR_MAX_SIDE = 1600  # phone screenshots are ~2400 px tall; text stays legible at this size
+
+
+class OCRTimeout(RuntimeError):
+    """Tesseract was installed but did not finish in time (slow shared CPU)."""
+
 
 def _ocr_image_bytes(contents: bytes) -> str:
     """Reads the text in a screenshot with Tesseract. Blocking, so callers run
@@ -1691,13 +1747,24 @@ def _ocr_image_bytes(contents: bytes) -> str:
         image.load()
     except Exception:
         raise ValueError("not a readable image")
+    # A full-size phone screenshot can take tens of seconds on a small shared
+    # CPU and was timing out; at 1600 px / greyscale it reads the same text in
+    # a fraction of the time.
+    try:
+        if max(image.size) > OCR_MAX_SIDE:
+            image.thumbnail((OCR_MAX_SIDE, OCR_MAX_SIDE))
+        image = image.convert("L")
+    except Exception:
+        raise ValueError("not a readable image")
     try:
         if _ocr_languages is None:
             available = set(pytesseract.get_languages(config=""))
             wanted = [l for l in ("eng", "hin") if l in available]
             _ocr_languages = "+".join(wanted) or "eng"
-        return pytesseract.image_to_string(image.convert("RGB"), lang=_ocr_languages, timeout=40)
+        return pytesseract.image_to_string(image, lang=_ocr_languages, timeout=40)
     except (pytesseract.TesseractNotFoundError, RuntimeError) as e:
+        if "timeout" in str(e).lower():
+            raise OCRTimeout(str(e))
         raise RuntimeError(str(e))
 
 @app.post("/analyze-image", response_model=AnalysisResult)
@@ -1713,6 +1780,9 @@ async def analyze_image(request: Request, file: UploadFile = File(...)):
         extracted = await asyncio.to_thread(_ocr_image_bytes, contents)
     except ValueError:
         raise HTTPException(400, "This file is not a readable image.")
+    except OCRTimeout as e:
+        logger.warning(f"OCR timed out: {str(e)[:160]}")
+        raise HTTPException(503, "Reading this picture took too long. Try again in a minute, or crop the screenshot to just the message.")
     except RuntimeError as e:
         logger.warning(f"OCR unavailable: {str(e)[:160]}")
         raise HTTPException(503, "Text recognition is not available on this server right now.")
@@ -1894,12 +1964,22 @@ async def get_indicator_reputation(request: Request, indicator_type: ScamReportT
         logger.warning(f"Reputation lookup error: {e}")
         raise HTTPException(503, "Reputation lookup temporarily unavailable.")
 
+    ext = None
+    if indicator_type.value == "phone" and normalized.isdigit() and len(normalized) == 10:
+        ext = await phone_lookup.lookup(normalized)
+    ext_fields = (
+        dict(external_provider=ext["provider"], external_score=ext["score"],
+             external_flags=ext["flags"], external_flagged=ext["flagged"])
+        if ext else {}
+    )
+
     if not row:
         return ReputationResponse(
             indicator_type=indicator_type.value,
             indicator_value=normalized,
             reported=False,
             report_count=0,
+            **ext_fields,
         )
 
     return ReputationResponse(
@@ -1910,6 +1990,7 @@ async def get_indicator_reputation(request: Request, indicator_type: ScamReportT
         category=row[1],
         first_reported=row[2],
         last_reported=row[3],
+        **ext_fields,
     )
 
 @app.post("/feedback/verdict", response_model=VerdictFeedbackResponse)

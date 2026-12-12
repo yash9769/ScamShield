@@ -1,4 +1,5 @@
 // lib/services/scam_detector.dart
+import 'lexicon_rules.dart';
 import 'lookalike_domains.dart';
 import 'apk_analyzer_service.dart';
 import 'osint_service.dart';
@@ -291,7 +292,9 @@ class ScamDetector {
   // ─────────────────────────────────────────────────────────────────────────
   /// The main entry point. Returns an [AnalysisResult] for [text].
   // ─────────────────────────────────────────────────────────────────────────
-  static AnalysisResult analyze(String text) {
+  /// [sender] is the SMS sender ID when known. A bank's own short link in a
+  /// message from the bank's registered sender is not called a look-alike.
+  static AnalysisResult analyze(String text, {String? sender}) {
     if (text.trim().isEmpty) {
       return const AnalysisResult(
         classification: ScamClassification.safe,
@@ -387,7 +390,10 @@ class ScamDetector {
 
     // Web addresses that copy a trusted name (micrisoft.com, paypa1-secure.com).
     // Found with or without http://, which SMS phishing usually leaves off.
-    for (final hit in LookalikeDomains.find(text).take(2)) {
+    for (final hit in LookalikeDomains.find(
+      text,
+      ignoreBrands: LookalikeDomains.brandsForSender(sender),
+    ).take(2)) {
       final (label, why, pts) = hit.describe();
       score += pts;
       reasons.add(
@@ -588,6 +594,7 @@ class ScamDetector {
         null,
       ),
     ];
+    var extraHitCount = 0;
     for (final (hit, pts, label, desc, icon, needs) in extra) {
       if (!hit) continue;
       if (needs == 'link' && !hasLink) continue;
@@ -595,6 +602,7 @@ class ScamDetector {
         continue;
       }
       score += pts;
+      extraHitCount++;
       reasons.add(
         DetectionReason(
           label: label,
@@ -603,6 +611,50 @@ class ScamDetector {
           iconCategory: icon,
         ),
       );
+    }
+
+    // ── 5e. Multilingual rules (Hindi, Marathi, Hinglish, more English) ───
+    // Same spec as the server (tool/gen_lexicon.py).
+    final lexConcepts = LexiconRules.concepts(lower);
+    var lexAdded = false;
+    final extraLabels = <String>{...reasons.map((r) => r.label)};
+    for (final r in LexiconRules.fired(lexConcepts)) {
+      final label = r['label'] as String;
+      lexAdded = true;
+      if (!extraLabels.add(label)) continue;
+      final pts = r['points'] as int;
+      score += pts;
+      reasons.add(
+        DetectionReason(
+          label: label,
+          description: r['desc'] as String,
+          scoreContribution: pts,
+          iconCategory: switch (r['icon']) {
+            'financial' => IconCategory.financial,
+            'urgency' => IconCategory.urgency,
+            'manipulation' => IconCategory.manipulation,
+            'link' => IconCategory.link,
+            _ => IconCategory.suspicious,
+          },
+        ),
+      );
+    }
+
+    if (lexAdded && !lexConcepts.contains('OTP_DELIVERED')) {
+      for (final b in LexiconRules.boosts(lexConcepts)) {
+        final label = b['label'] as String;
+        if (!extraLabels.add(label)) continue;
+        final pts = b['points'] as int;
+        score += pts;
+        reasons.add(
+          DetectionReason(
+            label: label,
+            description: b['desc'] as String,
+            scoreContribution: pts,
+            iconCategory: IconCategory.urgency,
+          ),
+        );
+      }
     }
 
     // ── 6. Manipulation keywords ─────────────────────────────────────────
@@ -663,6 +715,17 @@ class ScamDetector {
         !hasLink) {
       score = score > 20 ? 20 : score;
     }
+
+    if (reasons.length == 1 && reasons.first.label == 'Financial Keywords Detected') {
+      // Bank words alone ("credit card", "PIN", "account") are not a scam signal.
+      if (score > 25) score = 25;
+    }
+    final lexCap = LexiconRules.capFor(
+      lexConcepts,
+      hasLink: hasLink,
+      anyRule: lexAdded || extraHitCount > 0,
+    );
+    if (lexCap != null && score > lexCap) score = lexCap;
 
     // ── Clamp score ────────────────────────────────────────────────────────
     score = score.clamp(0, 100);

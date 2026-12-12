@@ -83,7 +83,7 @@ void main() {
   }
 
   testWidgets('simple mode result', skip: skip, (t) async {
-    await shoot(t, 'simple_result', const SimpleHomeScreen(), const Size(393, 1500),
+    await shoot(t, 'simple_result', const SimpleHomeScreen(), const Size(393, 720),
         act: (t) async {
       await t.enterText(find.byType(TextField).first,
           'URGENT: Your SBI account is blocked. Update KYC at http://sbi-kyc-update.xyz or lose access. Share OTP with our agent.');
@@ -94,7 +94,7 @@ void main() {
   });
 
   testWidgets('number check', skip: skip, (t) async {
-    await shoot(t, 'number_check', const NumberCheckScreen(), const Size(393, 1000),
+    await shoot(t, 'number_check', const NumberCheckScreen(), const Size(393, 720),
         act: (t) async {
       await t.enterText(find.byType(TextField).first, '+44 7911 123456');
       await t.pump();

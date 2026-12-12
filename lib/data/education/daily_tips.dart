@@ -1,7 +1,7 @@
 // lib/data/education/daily_tips.dart
 
 /// Provides a daily scam awareness tip.
-/// 30 tips cycle based on the day of the year.
+/// 41 tips cycle based on the day of the year.
 class DailyTips {
   static const List<String> _tips = [
     '🔐 Never share your OTP with anyone — not even bank representatives.',
@@ -33,6 +33,17 @@ class DailyTips {
     '🔄 Regularly update your apps and OS — patches fix security vulnerabilities.',
     '👴 Educate elderly family members — they are disproportionately targeted.',
     '📰 Scam tactics evolve. Stay informed by reading ScamShield\'s encyclopedia.',
+    '🏦 Keep only a small balance in the account linked to UPI. Keep savings in a separate account with no UPI or card.',
+    '💳 Never share your debit or credit card number, expiry date or CVV with anyone, not even "bank staff".',
+    '🔢 Your card PIN, UPI PIN and OTP are for you alone. No bank, shop or officer needs them.',
+    '📉 Set a low daily UPI and card limit in your bank app. A small limit caps what a scammer can take.',
+    '🔔 Switch on SMS and app alerts for every transaction, and check your statement every week.',
+    '🌍 Turn off international and online card use when you are not using it.',
+    '☎️ Call the number printed on the back of your card, never a number from an SMS or a caller.',
+    '🏧 Cover the keypad at ATMs and shops. Do not use an ATM if someone is watching.',
+    '📷 Never send a photo of your card, Aadhaar or PAN on WhatsApp to a stranger.',
+    '📶 Avoid free public Wi-Fi for banking. Use your mobile data.',
+    '⏱️ If money is lost, call 1930 within the first hour. Fast reports give the best chance of freezing it.',
     '❤️ Refuse any "emergency" money request from someone you\'ve never met in person.',
   ];
 

@@ -34,6 +34,30 @@ void main() {
       }
     });
 
+    test(
+      'odd patterns and risky country codes add a warning, plain numbers do not',
+      () {
+        for (final n in const ['9999999912', '9898989898', '9876598765']) {
+          expect(
+            PhoneNumberCheck.analyze(n).warnings,
+            contains('nc_pattern'),
+            reason: n,
+          );
+        }
+        for (final n in const ['9876543210', '9820031845', '+91 98765 43210']) {
+          expect(PhoneNumberCheck.analyze(n).warnings, isEmpty, reason: n);
+        }
+        expect(
+          PhoneNumberCheck.analyze('+84 912 345 678').warnings,
+          contains('nc_intl_risky'),
+        );
+        expect(
+          PhoneNumberCheck.analyze('+44 7911 123456').warnings,
+          isNot(contains('nc_intl_risky')),
+        );
+      },
+    );
+
     test('warning kinds', () {
       expect(
         PhoneNumberCheck.analyze('+44 7911 123456').kind,

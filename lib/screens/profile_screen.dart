@@ -202,7 +202,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   /// what it does and does not do.
   Future<void> _onToggleSms(bool wantsOn) async {
     if (!wantsOn) {
-      await SmsScreeningService.disable();
+      await SmsScreeningService.disable(byUser: true);
       return;
     }
     final proceed = await showDialog<bool>(
@@ -458,13 +458,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 ValueListenableBuilder<bool>(
                   valueListenable: SmsScreeningService.isActive,
-                  builder: (ctx, on, _) => _buildSettingItem(
-                    Icons.sms_outlined,
-                    LocalizationService.tr('sms_title'),
-                    LocalizationService.tr('sms_sub'),
-                    hasSwitch: true,
-                    switchValue: on,
-                    onChanged: _onToggleSms,
+                  builder: (ctx, on, _) => ValueListenableBuilder<DateTime?>(
+                    valueListenable: SmsScreeningService.lastChecked,
+                    builder: (ctx, last, _) => _buildSettingItem(
+                      Icons.sms_outlined,
+                      LocalizationService.tr('sms_title'),
+                      !on
+                          ? LocalizationService.tr('sms_sub')
+                          : last == null
+                          ? 'On. Waiting for the next SMS.'
+                          : 'On. Last SMS checked at '
+                                '${last.hour.toString().padLeft(2, '0')}:'
+                                '${last.minute.toString().padLeft(2, '0')}.',
+                      hasSwitch: true,
+                      switchValue: on,
+                      onChanged: _onToggleSms,
+                    ),
                   ),
                 ),
                 _buildSettingItem(

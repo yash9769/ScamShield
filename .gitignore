@@ -91,3 +91,4 @@ design/.preview.html
 
 !server/reported_cases.json
 !server/message_corpus.json
+!server/scam_lexicon.json

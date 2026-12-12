@@ -180,6 +180,82 @@ Scanning a QR code in payment apps (Zelle, Venmo, UPI) requests money FROM you. 
     ],
   );
 
+  static const _moneyModule = LearningModuleData(
+    title: 'Safe Banking Habits',
+    subtitle: 'Simple rules that keep your savings and cards safe',
+    icon: Icons.savings_outlined,
+    keyTakeaways: [
+      'Keep only what you need for daily use in the account linked to UPI. Put the rest in a separate savings account or fixed deposit that has no UPI or net banking turned on.',
+      'Never share your debit or credit card number, expiry date or CVV with anyone. Your bank already has them.',
+      'Your card PIN, UPI PIN and OTP are for you alone. Nobody from a bank, shop or government office needs them.',
+    ],
+    fullLessonText: '''
+These habits do not need any technology. They limit how much a scammer can take even if you are fooled once.
+
+1. Do not keep excessive money in the account you use daily:
+Keep a small balance in the account linked to UPI and your debit card. Move savings to a different account with no UPI and no card. If you are tricked, the loss stops at the small balance. Set a low daily UPI and card limit in your bank app.
+
+2. Card details are never shared:
+Do not give your debit card number, expiry date, CVV, card PIN or the OTP to anyone, even a caller who says "I am from the bank" or "your card will be blocked". Do not send a photo of your card on WhatsApp. Do not save card details on shop websites you do not know.
+
+3. Use your UPI PIN only to PAY:
+You enter the UPI PIN only to send money. If a request asks for your PIN to "receive" money or a refund, it is a trick.
+
+4. Turn on alerts and limits:
+Switch on SMS and app alerts for every transaction. Set a per-transaction limit and switch off international and online card use when you are not using it. Check your statement every week.
+
+5. Verify before you act:
+Call the number printed on the back of your card or on the bank's official site, never a number from an SMS or a caller. Type the bank's web address yourself. Install only the bank's official app.
+
+6. Public places and shared devices:
+Cover the keypad at ATMs and shops. Do not use ATMs where someone is watching. Do not save passwords or card details on shared computers. Avoid free public Wi-Fi for banking.
+
+7. If money is lost:
+Call 1930 or report on cybercrime.gov.in within the first hour, then call your bank to block the card and UPI. Fast reporting gives the best chance of freezing the money.
+''',
+    quizQuestions: [
+      QuizQuestion(
+        question:
+            'Which is the safest way to keep your savings?',
+        options: [
+          'Keep all savings in the account linked to UPI so payments are easy',
+          'Keep a small amount in the UPI account and the rest in a separate savings account or FD without UPI',
+          'Keep your savings in the account with the highest daily limit',
+          'Share the account with a friend so it looks like a small balance',
+        ],
+        correctIndex: 1,
+        explanation:
+            'If you are ever tricked, a scammer can only reach what is in the account you use daily.',
+      ),
+      QuizQuestion(
+        question:
+            'A caller says your debit card will be blocked and asks for the card number and CVV to "verify" it. What do you do?',
+        options: [
+          'Give the number but not the CVV',
+          'Give both, because the caller already knows your name',
+          'Hang up. Call the number on the back of your card if you are worried',
+          'Ask the caller to send an SMS first',
+        ],
+        correctIndex: 2,
+        explanation:
+            'Banks never ask for card number, CVV, PIN or OTP on a call. Call back using the number on your card.',
+      ),
+      QuizQuestion(
+        question:
+            'A request says "Enter your UPI PIN to receive Rs 5,000". What is this?',
+        options: [
+          'A normal way to receive money',
+          'A refund that needs the PIN to confirm',
+          'A scam: the PIN is only needed to send money',
+          'Safe, if the sender is a shop',
+        ],
+        correctIndex: 2,
+        explanation:
+            'Receiving money never needs your PIN. Entering it sends money out of your account.',
+      ),
+    ],
+  );
+
   void _answerChallenge(bool choice) {
     final current = _challenges[_challengeIndex];
     final isCorrect = choice == current['isScam'];
@@ -350,6 +426,11 @@ Scanning a QR code in payment apps (Zelle, Venmo, UPI) requests money FROM you. 
             Reveal(
               delay: Reveal.step(9),
               child: _buildExploreCard(context, _bankModule),
+            ),
+            const SizedBox(height: 12),
+            Reveal(
+              delay: Reveal.step(10),
+              child: _buildExploreCard(context, _moneyModule),
             ),
           ],
         ),

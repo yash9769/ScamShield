@@ -14,6 +14,7 @@ import 'services/verdict_feedback_service.dart';
 import 'services/user_profile_service.dart';
 import 'services/permission_service.dart';
 import 'widgets/sms_access_guide.dart';
+import 'widgets/sms_alert_dialog.dart';
 import 'services/settings_service.dart';
 import 'services/auth_service.dart';
 import 'services/consent_service.dart';
@@ -299,10 +300,30 @@ class _MainNavigationState extends State<MainNavigation>
     _checkClipboard();
     _handleWidgetLaunch();
     _showSmsGuideIfNeeded();
+    SmsScreeningService.latestAlert.addListener(_onSmsAlert);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onSmsAlert());
     ShareIntentService.init();
     ShareIntentService.pending.addListener(_onSharedContent);
     _checkWatchedBreaches();
     _syncIfSignedIn();
+  }
+
+  bool _inForeground = true;
+  bool _alertOpen = false;
+
+  /// Shows a popup for a flagged SMS while the app is on screen. If the app is
+  /// in the background the alert waits and is shown when it comes back.
+  Future<void> _onSmsAlert() async {
+    final alert = SmsScreeningService.latestAlert.value;
+    if (alert == null || !mounted || !_inForeground || _alertOpen) return;
+    _alertOpen = true;
+    SmsScreeningService.latestAlert.value = null;
+    final openHistory = await showSmsAlertDialog(context, alert);
+    _alertOpen = false;
+    if (!mounted) return;
+    if (openHistory) setState(() => _selectedIndex = 2);
+    // Another message may have arrived while the popup was open.
+    unawaited(_onSmsAlert());
   }
 
   /// If the first-launch SMS request was refused (typically Android's
@@ -385,6 +406,7 @@ class _MainNavigationState extends State<MainNavigation>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     ShareIntentService.pending.removeListener(_onSharedContent);
+    SmsScreeningService.latestAlert.removeListener(_onSmsAlert);
     super.dispose();
   }
 
@@ -399,7 +421,9 @@ class _MainNavigationState extends State<MainNavigation>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _inForeground = state == AppLifecycleState.resumed;
     if (state == AppLifecycleState.resumed) {
+      unawaited(_onSmsAlert());
       // A widget tap on an already-running app arrives as a resume, not a
       // fresh start, so this has to be checked here too. The native side
       // clears the extra once read, so an ordinary resume finds nothing.
@@ -407,6 +431,8 @@ class _MainNavigationState extends State<MainNavigation>
       _checkClipboard();
       _checkWatchedBreaches();
       _syncIfSignedIn();
+      // Back from Android Settings: pick up an SMS permission just granted.
+      unawaited(SmsScreeningService.syncWithPermission());
     }
   }
 

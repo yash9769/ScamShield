@@ -113,6 +113,8 @@ flutter:
   # PDF embedding, not just use them as a UI font family.)
   assets:
     - assets/icon.png
+    - assets/samples/sample_scam_app.apk
+    - assets/samples/sample_safe_app.apk
     - assets/fonts/IBMPlexSans-Regular.ttf
     - assets/fonts/IBMPlexSans-Medium.ttf
     - assets/fonts/IBMPlexSans-SemiBold.ttf

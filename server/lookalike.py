@@ -29,7 +29,7 @@ BRANDS: Dict[str, Tuple[str, Set[str]]] = {
     "icici": ("ICICI Bank", {"icicibank.com", "icicilombard.com", "iciciprulife.com", "icici.com"}),
     "icicibank": ("ICICI Bank", {"icicibank.com", "icicilombard.com", "iciciprulife.com", "icici.com"}),
     "axisbank": ("Axis Bank", {"axisbank.com", "axis.bank.in"}),
-    "kotak": ("Kotak Mahindra Bank", {"kotak.com", "kotak.bank.in"}),
+    "kotak": ("Kotak Mahindra Bank", {"kotak.com", "kotak.bank.in", "kotk.in"}),
     "pnb": ("Punjab National Bank", {"pnbindia.in", "netpnb.com", "pnb.bank.in"}),
     "irctc": ("IRCTC", {"irctc.co.in", "irctc.com"}),
     "uidai": ("UIDAI (Aadhaar)", {"uidai.gov.in"}),

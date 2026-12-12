@@ -39,6 +39,7 @@ import 'api_service.dart';
 import 'call_screening_service.dart';
 import 'cloud_account_service.dart';
 import 'scam_detector.dart';
+import 'sms_alert_policy.dart';
 
 class SmsScreeningService {
   SmsScreeningService._();
@@ -51,6 +52,12 @@ class SmsScreeningService {
   );
   static const String _enabledKey = 'scamshield_sms_screening_enabled';
 
+  /// Set only when the person switches the feature off themselves, so that
+  /// granting the permission later from Android's Settings does not turn it
+  /// back on against their choice.
+  static const String _userOffKey = 'scamshield_sms_screening_user_off';
+  static const String _lastCheckedKey = 'scamshield_sms_last_checked_ms';
+
   static StreamSubscription<dynamic>? _subscription;
   static final FlutterLocalNotificationsPlugin _notifications =
       FlutterLocalNotificationsPlugin();
@@ -59,6 +66,18 @@ class SmsScreeningService {
 
   /// Lets Settings reflect the live state without re-reading prefs each build.
   static final ValueNotifier<bool> isActive = ValueNotifier<bool>(false);
+
+  /// The newest dangerous SMS, for the app to show as a popup. The screen that
+  /// shows it sets this back to null once the person has seen it.
+  static final ValueNotifier<SmsAlert?> latestAlert = ValueNotifier<SmsAlert?>(
+    null,
+  );
+
+  /// When the last incoming SMS was checked, so Settings can show that it is
+  /// really working (a safe message is saved to History without any alert).
+  static final ValueNotifier<DateTime?> lastChecked = ValueNotifier<DateTime?>(
+    null,
+  );
 
   static Future<bool> isEnabled() async {
     final prefs = await SharedPreferences.getInstance();
@@ -73,26 +92,47 @@ class SmsScreeningService {
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_enabledKey, true);
+    await prefs.setBool(_userOffKey, false);
     await _start();
     return true;
   }
 
-  static Future<void> disable() async {
+  /// [byUser] is true when the person chose to turn it off (the switch, or
+  /// erasing their data); false when the permission was taken away behind the
+  /// app's back, in which case granting it again should bring the feature back.
+  static Future<void> disable({bool byUser = false}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_enabledKey, false);
+    if (byUser) await prefs.setBool(_userOffKey, true);
     await _stop();
   }
 
-  /// Called once at app startup. Re-attaches the listener if the feature was
-  /// left on, and cleanly turns it off if the permission has since been
-  /// revoked from system Settings behind the app's back.
-  static Future<void> initIfEnabled() async {
-    if (!await isEnabled()) return;
-    if (!await Permission.sms.isGranted) {
-      await disable();
+  /// Called at app start and whenever the app comes back to the foreground.
+  ///
+  /// Keeps the feature in step with the Android permission. Granting SMS from
+  /// system Settings (which is the only way on a phone that blocks the in-app
+  /// prompt for sideloaded apps) used to leave the feature off, because only
+  /// the in-app switch turned it on, so nothing ever happened. Now a granted
+  /// permission switches it on unless the person switched it off themselves,
+  /// and a revoked permission switches it off.
+  static Future<void> initIfEnabled() => syncWithPermission();
+
+  static Future<void> syncWithPermission() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    final prefs = await SharedPreferences.getInstance();
+    final granted = await Permission.sms.isGranted;
+    var enabled = prefs.getBool(_enabledKey) ?? false;
+    final userOff = prefs.getBool(_userOffKey) ?? false;
+
+    if (!granted) {
+      if (enabled) await disable();
       return;
     }
-    await _start();
+    if (!enabled && !userOff) {
+      await prefs.setBool(_enabledKey, true);
+      enabled = true;
+    }
+    if (enabled) await _start();
   }
 
   static Future<void> _start() async {
@@ -102,7 +142,27 @@ class SmsScreeningService {
       onError: (Object e) => debugPrint('SmsScreeningService stream error: $e'),
     );
     isActive.value = true;
+    await _loadLastChecked();
     unawaited(_drainQueuedMessages());
+  }
+
+  static Future<void> _loadLastChecked() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final ms = prefs.getInt(_lastCheckedKey);
+      if (ms != null) {
+        lastChecked.value = DateTime.fromMillisecondsSinceEpoch(ms);
+      }
+    } catch (_) {}
+  }
+
+  static Future<void> _markChecked() async {
+    final now = DateTime.now();
+    lastChecked.value = now;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_lastCheckedKey, now.millisecondsSinceEpoch);
+    } catch (_) {}
   }
 
   static Future<void> _stop() async {
@@ -161,18 +221,27 @@ class SmsScreeningService {
     final text = body.trim();
     if (text.isEmpty) return;
 
-    AnalysisResult result;
+    // The on-device rules always run: they decide whether to alert. The
+    // server's answer adds detail but cannot raise an alarm on its own.
+    final local = ScamDetector.analyze(text, sender: sender);
+    AnalysisResult? remote;
     try {
-      result = await ApiService.analyzeMessage(text);
-      if (result.riskScore == 0 &&
-          !result.aiPowered &&
-          (result.reasons.isEmpty ||
-              result.reasons.first.label == 'Analysis Unavailable')) {
-        result = ScamDetector.analyze(text);
-      }
-    } catch (_) {
-      result = ScamDetector.analyze(text);
-    }
+      final r = await ApiService.analyzeMessage(text);
+      final unavailable =
+          r.riskScore == 0 &&
+          !r.aiPowered &&
+          (r.reasons.isEmpty ||
+              r.reasons.first.label == 'Analysis Unavailable');
+      if (!unavailable) remote = r;
+    } catch (_) {}
+
+    final decision = SmsAlertPolicy.decide(
+      sender: sender,
+      local: local,
+      remote: remote,
+      allowlisted: await SmsAllowlist.contains(sender, text),
+    );
+    final result = decision.result;
 
     try {
       final record = ScanRecord.fromAnalysisResult(
@@ -186,14 +255,17 @@ class SmsScreeningService {
     } catch (e) {
       debugPrint('SmsScreeningService: failed to save scan ($e)');
     }
+    unawaited(_markChecked());
 
-    final isDangerous =
-        result.classification == ScamClassification.scam ||
-        (result.classification == ScamClassification.suspicious &&
-            result.riskScore >= 60);
-    if (!isDangerous) return;
+    if (!decision.alert) return;
 
     await _notifyDanger(sender: sender, result: result);
+    latestAlert.value = SmsAlert(
+      sender: sender,
+      body: text,
+      result: result,
+      receivedAt: receivedAt,
+    );
     // A number that just sent a scam text is exactly the number worth warning
     // about if it then calls — this is what feeds call screening's local list.
     unawaited(CallScreeningService.refreshBlocklist());
@@ -250,4 +322,19 @@ class SmsScreeningService {
       notificationDetails: details,
     );
   }
+}
+
+/// A dangerous SMS the app has just checked, shown to the person as a popup.
+class SmsAlert {
+  const SmsAlert({
+    required this.sender,
+    required this.body,
+    required this.result,
+    required this.receivedAt,
+  });
+
+  final String? sender;
+  final String body;
+  final AnalysisResult result;
+  final DateTime receivedAt;
 }

@@ -61,3 +61,11 @@ Users can still override the address there.
 
     cd server && ADMIN_API_KEY=<any-long-random-string> uvicorn main:app --host 0.0.0.0 --port 8000
     cloudflared tunnel --url http://localhost:8000     # prints a public https URL
+
+## Optional: outside phone-number check
+
+Set `IPQUALITYSCORE_API_KEY` (free tier at ipqualityscore.com) on the server to let "Check this number" ask
+IPQualityScore for a fraud score, VoIP flag and recent-abuse flag. Only the 10 digits being checked are sent, never
+anything about the person asking, and answers are cached for 24 hours. Leave it empty to turn it off; the app then
+uses its own number rules and community reports. Coverage of Indian numbers has not been measured, so no accuracy
+figure is claimed for it.

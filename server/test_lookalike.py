@@ -22,6 +22,7 @@ REAL = [
     "youtube.com", "facebook.com", "wa.me/91999", "bit.ly/abc", "incometax.gov.in",
     "support@gmail.com", "example.com", "Hello, call me on 9999999999. See you at 5.30 pm.",
     "The meeting is on Friday, e.g. in room 5.", "amazonia.com",
+    "https://kotk.in/KOTAKD/JjHjrz",
 ]
 
 
