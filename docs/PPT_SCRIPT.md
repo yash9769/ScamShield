@@ -70,7 +70,7 @@ English reached eighty-five percent, Hindi seventy, Marathi sixty-five, Hinglish
 Over three unseen sets, three hundred scams, recall went from thirty to seventy-three percent.
 We want to be honest about the limits. About a quarter of unseen scams are still missed,
 and on the first pass some genuine messages were flagged, which we then fixed. The automatic
-popups are stricter: zero false popups on five hundred and eighty-one genuine messages,
+popups are stricter: zero false popups on over ten thousand genuine messages, including nine thousand six hundred public ones,
 but only about half of scams trigger one. The sets are self-written, we used rules only,
 and we tested on one physical phone with no user study yet.
 In conclusion, ScamShield gives instant, explained verdicts on the phone, and 1930 is one

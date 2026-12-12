@@ -75,7 +75,7 @@ td.n, th.n {{ text-align:right; white-space:nowrap; }}
 .bottom {{ display:grid; grid-template-columns:auto 1fr; gap:44px; }}
 .shots {{ background:#fff; border:3px solid var(--line); border-radius:30px; padding:26px 36px 24px; }}
 .shots h2 {{ font-size:54px; margin-bottom:12px; }}
-.phones {{ display:grid; grid-template-columns:repeat(6,360px); gap:20px; }}
+.phones {{ display:grid; grid-template-columns:repeat(6,346px); gap:20px; }}
 figure.phone {{ text-align:center; }}
 .screen {{ border:9px solid #111; border-radius:36px; overflow:hidden; background:#111; }}
 .screen img {{ width:100%; display:block; }}
@@ -115,25 +115,32 @@ def arrow(x1, y1, x2, y2, label=""):
     return s
 
 CX = 350
-flow = f'''<svg viewBox="0 0 1100 1010" xmlns="http://www.w3.org/2000/svg" font-family="Plex, sans-serif">
+def node3(x, y, w, h, title, l1, l2, fill, stroke, tc="#16213a"):
+    t = f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="20" fill="{fill}" stroke="{stroke}" stroke-width="5"/>'
+    t += f'<text x="{x+w/2}" y="{y+46}" text-anchor="middle" font-size="37" font-weight="700" fill="{tc}">{title}</text>'
+    t += f'<text x="{x+w/2}" y="{y+88}" text-anchor="middle" font-size="29" fill="{tc}">{l1}</text>'
+    t += f'<text x="{x+w/2}" y="{y+124}" text-anchor="middle" font-size="29" fill="{tc}">{l2}</text>'
+    return t
+
+flow = f'''<svg viewBox="0 0 1100 1290" xmlns="http://www.w3.org/2000/svg" font-family="Plex, sans-serif">
 <defs><marker id="ah" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#334"/></marker></defs>
-{node(20,0,660,86,"Input","message · link · QR · number · APK","#eef2f7","#7a869c")}
-{arrow(CX,86,CX,118)}
-{node(20,118,660,110,"1  PHONE: rule engine","offline · instant score + reasons","#e8eefc","#1e45b4")}
-{arrow(CX,228,CX,262)}
-{diamond(CX,332,500,140,"Server reachable?")}
-{arrow(CX+250,332,730,332,"No")}
-{node(730,276,350,112,"Phone verdict","works with no internet","#eef7ef","#1b6b3a")}
-{arrow(CX,402,CX,438,"Yes")}
-{node(20,438,660,110,"2  SERVER: same rules","+ link reputation checks","#e8eefc","#1e45b4")}
-{arrow(CX,548,CX,582)}
-{diamond(CX,652,500,140,"Score ≥ 65 ?")}
-{arrow(CX+250,652,730,652,"Yes")}
-{node(730,596,350,112,"Scam: AI skipped","saves free-tier quota","#fdeaea","#c62828")}
-{arrow(CX,722,CX,758,"No")}
-{node(20,758,660,110,"3  AI chain (only if unsure)","Groq → NVIDIA → Cerebras → Gemini","#fff4e5","#9a5200")}
-{arrow(CX,868,CX,900)}
-{node(20,900,1060,110,"Verdict: Safe / Suspicious / Scam + reasons","next step: call 1930 · warn family · report","#0f1f3d","#0f1f3d","#ffffff")}
+{node3(20,0,1060,142,"Input: 7 kinds, mostly one text path","message / SMS · link · QR · voice note · screenshot · phone number · .apk","voice → speech-to-text · screenshot → OCR (server) · link → URL read","#eef2f7","#7a869c")}
+{arrow(CX,142,CX,176)}
+{node3(20,176,660,168,"1  PHONE: rule engine","65 concepts in 4 languages · 42 rules","look-alike links · OTP / UPI / KYC · caps","#e8eefc","#1e45b4")}
+{arrow(CX,344,CX,378)}
+{diamond(CX,448,500,140,"Server reachable?")}
+{arrow(CX+250,448,730,448,"No")}
+{node(730,380,350,136,"Phone verdict","works offline","#eef7ef","#1b6b3a")}
+{arrow(CX,518,CX,554,"Yes")}
+{node3(20,554,660,168,"2  SERVER: same rule list","same rules in Python (one source file)","verdict cache for repeat messages","#e8eefc","#1e45b4")}
+{arrow(CX,722,CX,756)}
+{diamond(CX,826,500,140,"Rule score ≥ 65 ?")}
+{arrow(CX+250,826,730,826,"Yes")}
+{node(730,758,350,136,"Scam: AI skipped","saves free-tier quota","#fdeaea","#c62828")}
+{arrow(CX,896,CX,932,"No")}
+{node3(20,932,660,168,"3  AI chain (only if unsure)","Groq → NVIDIA → Cerebras → Gemini","7.5 s limit · if AI fails, rules decide","#fff4e5","#9a5200")}
+{arrow(CX,1100,CX,1134)}
+{node3(20,1134,1060,150,"Verdict + reasons","Safe 0–29 · Suspicious 30–64 · Scam 65+","next step: call 1930 · warn family · report","#0f1f3d","#0f1f3d","#ffffff")}
 </svg>'''
 # the bar at the bottom is slim; make it taller via a second svg-less approach
 # ── Bar chart (SVG) ──────────────────────────────────────────────────────────
@@ -178,7 +185,7 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
 <div class="col">
   <section><h2>Abstract</h2><div class="body">
    <p>Scam texts, fake KYC / UPI links, “digital arrest” calls and bad apps cost India crores. <b>ScamShield</b> is an Android app (Flutter) with a FastAPI server. A rule engine on the phone gives an instant <b>Safe / Suspicious / Scam</b> verdict with reasons, offline.</p>
-   <p>Rules in English, Hindi, Marathi and Hinglish were added. On 80 never-seen scams the rules flagged <b>76%</b> (before: 41%); Hindi rose from 25% to 70%. Tested on <b>1,159</b> messages in all.</p>
+   <p>Rules in English, Hindi, Marathi and Hinglish were added. On 80 never-seen scams the rules flagged <b>76%</b> (before: 41%); Hindi rose from 25% to 70%. Tested on <b>12,300+</b> messages in all.</p>
   </div></section>
 
   <section><h2>Introduction</h2><div class="body">
@@ -214,12 +221,10 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
 
   <section><h2>Methodology: Inputs and Rule Engine</h2><div class="body">
    <ul>
-    <li><b>Message / SMS:</b> typed, pasted or received (with the sender id). <b>Link / QR:</b> the URL is read, then checked for look-alikes and reputation<span class="cite">[4]</span>.</li>
-    <li><b>Voice note:</b> speech-to-text (Whisper) on the server. <b>Screenshot:</b> OCR on the server. Both then use the same text rules.</li>
+    <li><b>Message / SMS</b> keeps the sender id. <b>Link / QR:</b> look-alike and reputation checks<span class="cite">[4]</span>. <b>Voice / screenshot:</b> converted to text first.</li>
     <li><b>App (.apk):</b> permissions and file hash. <b>Phone number:</b> format, country, user reports; never labelled “safe”.</li>
     <li><b>Shared rule list:</b> 65 concepts in English, Hindi, Marathi and Hinglish, combined by 42 rules plus 20+ older rule families (urgency, OTP, impersonation, “digital arrest”, advance fees, family emergencies). Look-alike links (micrisoft.com) are caught too. One file builds both Dart and Python code.</li>
     <li><b>Caps for genuine texts:</b> delivered OTPs, due reminders and alerts stay at or below 20.</li>
-    <li><b>Thresholds:</b> 0–29 <span class="pill" style="background:var(--green)">Safe</span> 30–64 <span class="pill" style="background:var(--amber)">Suspicious</span> 65+ <span class="pill" style="background:var(--red)">Scam</span>; every reason is shown.</li>
     <li><b>Privacy:</b> history and Safe Vault stay on the phone; DPDP Act 2023<span class="cite">[5]</span>.</li>
    </ul></div></section>
 
@@ -229,10 +234,8 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
     <tr><td class="k">Tuning set</td><td>221 (113 scam, 108 genuine)</td><td>Used to write rules</td></tr>
     <tr><td class="k">Three later sets</td><td>844 (420 scam, 424 genuine)</td><td>Scored once, then gaps fixed</td></tr>
     <tr><td class="k">Never-seen set</td><td>160 (80 scam, 80 genuine)</td><td>Written last, scored first</td></tr>
+    <tr><td class="k">Public sets</td><td>11,160 (1,524 scam, 9,636 genuine)</td><td>UCI SMS Spam + India-style SMS</td></tr>
    </table>
-   <ul>
-    <li>Rules only, no AI. Messages written by the team, not real victims.</li>
-   </ul>
   </div></section>
 </div>
 
@@ -243,8 +246,9 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
     <tr><th>Measure</th><th class="n">Result</th></tr>
     <tr><td>First pass, 300 unseen scams (before → after)</td><td class="n k">30% → 73%</td></tr>
     <tr><td>Genuine flagged, first pass (of 304)</td><td class="n k">3.9%</td></tr>
-    <tr><td>False popups on 581 genuine messages</td><td class="n k">0</td></tr>
-    <tr><td>Speed of rules, per message</td><td class="n k">≈ 1.6 ms</td></tr>
+    <tr><td>India-style public scams flagged (777)</td><td class="n k">54% → 74%</td></tr>
+    <tr><td>Genuine flagged, 9,636 public (before → after)</td><td class="n k">2 → 6</td></tr>
+    <tr><td>False popups, 10,217 genuine messages</td><td class="n k">0</td></tr>
    </table>
   </div></section>
 

@@ -237,9 +237,9 @@ s = new_slide("Results", 5,
   "~75 s. We added shared English, Hindi, Marathi and Hinglish rules, then wrote 80 NEW scams (20 per language) after the "
   "rules were done and scored them once. Server rules flagged 76% (before 41%): English 85%, Hindi 70%, Marathi 65%, "
   "Hinglish 85%. Over 300 unseen scams: 30% to 73%. Say plainly: first-pass false alarms were 3.9% before fixes; popups "
-  "are strict, 0 false popups, but only about half of scams trigger one. Self-written sets, rules only, one phone."
+  "are strict, 0 false popups, but only about half of scams trigger one. Public sets: 9,636 genuine, 6 flagged, none popped. Rules only, one phone."
   )
-for i, (big, cap, col) in enumerate([("0", "false popups on 581 genuine messages", GREEN),
+for i, (big, cap, col) in enumerate([("0", "false popups on 10,217 genuine messages", GREEN),
                                      ("76%", "unseen scams flagged (was 41%)", BLUE),
                                      ("25% → 70%", "Hindi scams flagged, before → after", AMBER)]):
     x = 1.4 + i * 10.55
@@ -264,7 +264,7 @@ for i, col in enumerate([BLUE, "4A6FD1", "4A6FD1", BLUE]):
 text(s, 1.8, 13.4, 19.4, 1.1, "Scams flagged, never-seen set, first pass. Before: 65%, 25%, 25%, 50%.", 15, MUTE)
 card(s, 22.2, 7.7, 10.3, 6.9, accent=AMBER)
 text(s, 22.8, 7.85, 9.5, 1.1, "How we tested", 22, AMBER, True)
-text(s, 22.8, 9.0, 9.5, 5.5, ["1,159 test messages in 4 languages",
+text(s, 22.8, 9.0, 9.5, 5.5, ["12,300+ messages: 1,159 own, 11,160 public",
      "Last set written **after** the rules", "Rules only, no AI; ≈ 1.6 ms each",
      "**Self-written, small sets**"], 16, bullets=True, gap=6)
 card(s, 1.4, 15.0, 15.4, 3.2, "FFFFFF", RED)

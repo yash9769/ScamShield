@@ -57,6 +57,21 @@ blind 58 %, final 50 %, fresh 56 %. **False popups: 0** on every genuine message
 96 self-written, 9 sender cases, 100 repo set). The Indian-style set (template-generated, not real traffic)
 popups 571 of 777 scams (was 211 with the old rules).
 
+## Large public benchmark (11,160 messages, old rules vs new rules, phone engine)
+Run with `tool/sms_eval/build_sets.py` and `eval_phone_test.dart`; "old" is commit `0582a49` (before the shared
+lexicon). Flagged = Suspicious or Scam. These sets were not written by us, but the Indian-style set is
+template-generated and was looked at while removing false alerts, so treat its numbers as a stress test.
+
+| Set | Genuine | Genuine flagged old → new | Scam | Scams flagged old → new | Popups (scams) old → new |
+|---|---|---|---|---|---|
+| UCI SMS Spam (UK/SG, English) | 4,827 | 0 → 4 | 747 | 47 → 124 (6.3% → 16.6%) | 0 → 74 |
+| Indian-style SMS | 4,809 | 2 → 2 | 777 | 418 → 574 (53.8% → 73.9%) | 403 → 572 |
+| Total | 9,636 | 2 → 6 (0.06%) | 1,524 | 465 → 698 (30.5% → 45.8%) | 403 → 646 |
+
+False popups on all 9,636 genuine public messages: 0 (old and new). UCI spam is mostly UK premium-rate and
+prize promotions, which the app is not built for, so its low recall is expected; the Indian-style scams are the
+relevant figure.
+
 ## Honest limits
 * All test messages were written by us; recall on real scams will differ, and a scammer who reads this file
   can phrase around the rules. These are rules, not a learned model.
