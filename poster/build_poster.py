@@ -129,17 +129,19 @@ flow = f'''<svg viewBox="0 0 1100 1290" xmlns="http://www.w3.org/2000/svg" font-
 {node3(20,176,660,168,"1  PHONE: rule engine","65 concepts in 4 languages · 42 rules","look-alike links · OTP / UPI / KYC · caps","#e8eefc","#1e45b4")}
 {arrow(CX,344,CX,378)}
 {diamond(CX,448,500,140,"Server reachable?")}
-{arrow(CX+250,448,730,448,"No")}
-{node(730,380,350,136,"Phone verdict","works offline","#eef7ef","#1b6b3a")}
+{arrow(CX+250,448,725,448,"No")}
+{node(725,380,300,136,"Phone verdict","works offline","#eef7ef","#1b6b3a")}
 {arrow(CX,518,CX,554,"Yes")}
 {node3(20,554,660,168,"2  SERVER: same rule list","same rules in Python (one source file)","verdict cache for repeat messages","#e8eefc","#1e45b4")}
 {arrow(CX,722,CX,756)}
 {diamond(CX,826,500,140,"Rule score ≥ 65 ?")}
-{arrow(CX+250,826,730,826,"Yes")}
-{node(730,758,350,136,"Scam: AI skipped","saves free-tier quota","#fdeaea","#c62828")}
+{arrow(CX+250,826,725,826,"Yes")}
+{node(725,758,300,136,"AI skipped","sure scam","#fdeaea","#c62828")}
 {arrow(CX,896,CX,932,"No")}
 {node3(20,932,660,168,"3  AI chain (only if unsure)","Groq → NVIDIA → Cerebras → Gemini","7.5 s limit · if AI fails, rules decide","#fff4e5","#9a5200")}
 {arrow(CX,1100,CX,1134)}
+<polyline points="1025,448 1055,448 1055,1130" fill="none" stroke="#334" stroke-width="5" marker-end="url(#ah)"/>
+<line x1="1025" y1="826" x2="1055" y2="826" stroke="#334" stroke-width="5"/>
 {node3(20,1134,1060,150,"Verdict + reasons","Safe 0–29 · Suspicious 30–64 · Scam 65+","next step: call 1930 · warn family · report","#0f1f3d","#0f1f3d","#ffffff")}
 </svg>'''
 # the bar at the bottom is slim; make it taller via a second svg-less approach
