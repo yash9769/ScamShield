@@ -12,7 +12,7 @@ Slide order: 1 Title, 2 Introduction, 3 Aims and Objectives, 4 Literature Review
 ## Speaker 1: Title, Introduction, Aims and Objectives (about 1 min 40 s)
 
 **Slide 1 (10 s)**
-"Good morning. We are Slot Number S1051235, Engineering and Technology, UG level.
+"Good morning. We are Slot Number 5154, Engineering and Technology, UG level.
 Our project is ScamShield: offline-first, explainable scam checking for Indian users."
 
 **Slide 2, Introduction (50 s)**
