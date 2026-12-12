@@ -1,4 +1,5 @@
 // lib/services/scam_detector.dart
+import 'lexicon_rules.dart';
 import 'lookalike_domains.dart';
 import 'apk_analyzer_service.dart';
 import 'osint_service.dart';
@@ -593,6 +594,7 @@ class ScamDetector {
         null,
       ),
     ];
+    var extraHitCount = 0;
     for (final (hit, pts, label, desc, icon, needs) in extra) {
       if (!hit) continue;
       if (needs == 'link' && !hasLink) continue;
@@ -600,12 +602,40 @@ class ScamDetector {
         continue;
       }
       score += pts;
+      extraHitCount++;
       reasons.add(
         DetectionReason(
           label: label,
           description: desc,
           scoreContribution: pts,
           iconCategory: icon,
+        ),
+      );
+    }
+
+    // ── 5e. Multilingual rules (Hindi, Marathi, Hinglish, more English) ───
+    // Same spec as the server (tool/gen_lexicon.py).
+    final lexConcepts = LexiconRules.concepts(lower);
+    var lexAdded = false;
+    final extraLabels = <String>{...reasons.map((r) => r.label)};
+    for (final r in LexiconRules.fired(lexConcepts)) {
+      final label = r['label'] as String;
+      lexAdded = true;
+      if (!extraLabels.add(label)) continue;
+      final pts = r['points'] as int;
+      score += pts;
+      reasons.add(
+        DetectionReason(
+          label: label,
+          description: r['desc'] as String,
+          scoreContribution: pts,
+          iconCategory: switch (r['icon']) {
+            'financial' => IconCategory.financial,
+            'urgency' => IconCategory.urgency,
+            'manipulation' => IconCategory.manipulation,
+            'link' => IconCategory.link,
+            _ => IconCategory.suspicious,
+          },
         ),
       );
     }
@@ -668,6 +698,17 @@ class ScamDetector {
         !hasLink) {
       score = score > 20 ? 20 : score;
     }
+
+    if (reasons.length == 1 && reasons.first.label == 'Financial Keywords Detected') {
+      // Bank words alone ("credit card", "PIN", "account") are not a scam signal.
+      if (score > 25) score = 25;
+    }
+    final lexCap = LexiconRules.capFor(
+      lexConcepts,
+      hasLink: hasLink,
+      anyRule: lexAdded || extraHitCount > 0,
+    );
+    if (lexCap != null && score > lexCap) score = lexCap;
 
     // ── Clamp score ────────────────────────────────────────────────────────
     score = score.clamp(0, 100);

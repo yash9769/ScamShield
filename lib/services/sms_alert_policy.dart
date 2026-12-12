@@ -56,6 +56,17 @@ class SmsAlertPolicy {
     'Urgent money request from "family"',
     '"Digital arrest" threat',
     'An "official" demanding money',
+    // Added with the multilingual rules (tool/gen_lexicon.py).
+    'Suspicious web address',
+    'Prize / Lottery Language',
+    'Blackmail demand',
+    'SIM swap scare',
+    'Pretending to be bank staff',
+    'Asks for your UPI PIN to receive money',
+    'Collect request trick',
+    'Asks you to scan a QR to receive money',
+    'Loan app asking for contacts and gallery',
+    '"Do not tell anyone" pressure',
   };
 
   static final RegExp _registeredSender = RegExp(

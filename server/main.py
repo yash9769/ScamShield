@@ -285,6 +285,7 @@ MAX_BATCH_FILES = 20
 # See ai_providers.py for the chain, the verdict cache and the "only when
 # unsure" rule that keep the server inside the free tiers.
 import ai_providers  # noqa: E402
+import lexicon_rules  # noqa: E402
 import lookalike  # noqa: E402
 import client_reports  # noqa: E402
 
@@ -894,6 +895,7 @@ def heuristic_analyze(text: str) -> AnalysisResult:
         (_EMERGENCY_A_RE.search(text) is not None and _EMERGENCY_B_RE.search(text) is not None,
          40, 'Urgent money request from "family"', 'A relative or friend in trouble who needs money sent right now, on an unfamiliar number or UPI id. Call them on their usual number before sending anything.', IconCategory.manipulation, None),
     ]
+    extra_hit_labels = []
     for hit, pts, label, desc, icon, needs in extra:
         if not hit:
             continue
@@ -902,8 +904,22 @@ def heuristic_analyze(text: str) -> AnalysisResult:
         if needs == 'link_or_reasons' and not (has_link or reasons):
             continue
         score += pts
+        extra_hit_labels.append(label)
         reasons.append(DetectionReason(label=label, description=desc,
             scoreContribution=pts, iconCategory=icon))
+
+    # Multilingual rules (Hindi, Marathi, Hinglish and more English), shared with the phone.
+    lex_rules, lex_concepts = lexicon_rules.fired_rules(text)
+    seen = {r.label for r in reasons}
+    lex_added = False
+    for r in lex_rules:
+        lex_added = True
+        if r["label"] in seen:
+            continue
+        seen.add(r["label"])
+        score += r["points"]
+        reasons.append(DetectionReason(label=r["label"], description=r["desc"],
+            scoreContribution=r["points"], iconCategory=getattr(IconCategory, r["icon"])))
 
     manip = _keyword_hits(MANIPULATION_KW, lower)
     if manip:
@@ -934,6 +950,13 @@ def heuristic_analyze(text: str) -> AnalysisResult:
     if (_DELIVERED_OTP_RE.search(text) and _DO_NOT_SHARE_RE.search(text)
             and not _asks_for_otp(text) and not has_link):
         score = min(score, 20)
+
+    if {r.label for r in reasons} == {"Financial Keywords Detected"}:
+        # Bank words alone ("credit card", "PIN", "account") are not a scam signal.
+        score = min(score, 25)
+    lex_cap = lexicon_rules.cap_for(lex_concepts, has_link, lex_added or bool(extra_hit_labels))
+    if lex_cap is not None:
+        score = min(score, lex_cap)
 
     score = min(score, 100)
 
