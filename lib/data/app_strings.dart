@@ -183,6 +183,14 @@ const Map<String, Map<String, String>> kExtraStrings = {
     'nc_hist': 'This number sent you a message that ScamShield flagged.',
     'nc_intl':
         'This is an international number. Calls or texts from abroad that claim to be your bank, a courier, the police or a government office are almost always scams.',
+    'nc_intl_risky':
+        'Calls from this country code are often linked to fake job, investment and "digital arrest" scams on WhatsApp. Do not send money or share codes.',
+    'nc_pattern':
+        'This number is one digit or one block repeated. Scammers like easy-to-buy numbers, though some honest businesses use them too.',
+    'nc_ext_flag':
+        'A phone-number risk service rates this number {s}/100 for fraud or recent abuse.',
+    'nc_ext_voip':
+        'It is an internet (VoIP) number, which is easy to hide behind.',
     'nc_tele':
         'This is a 140 telemarketing number, so it is probably a sales call. Never share an OTP or PIN.',
     'nc_short':
@@ -407,6 +415,14 @@ const Map<String, Map<String, String>> kExtraStrings = {
         'इस नंबर ने आपको ऐसा मैसेज भेजा था जिसे ScamShield ने खतरनाक बताया।',
     'nc_intl':
         'यह अंतरराष्ट्रीय नंबर है। विदेश से बैंक, कूरियर, पुलिस या सरकारी दफ़्तर बनकर आए कॉल या मैसेज लगभग हमेशा स्कैम होते हैं।',
+    'nc_intl_risky':
+        'इस देश कोड से आने वाले कॉल अक्सर WhatsApp पर नकली नौकरी, निवेश और "डिजिटल अरेस्ट" स्कैम से जुड़े होते हैं। पैसे न भेजें, कोई कोड न बताएँ।',
+    'nc_pattern':
+        'इस नंबर में एक अंक या एक हिस्सा बार-बार आता है। स्कैमर आसानी से मिलने वाले नंबर पसंद करते हैं, हालाँकि कुछ सच्चे कारोबार भी ऐसे नंबर रखते हैं।',
+    'nc_ext_flag':
+        'नंबर जाँचने वाली एक सेवा इस नंबर को धोखाधड़ी या हाल के दुरुपयोग के लिए {s}/100 आँकती है।',
+    'nc_ext_voip':
+        'यह इंटरनेट (VoIP) नंबर है, जिसके पीछे छिपना आसान है।',
     'nc_tele':
         'यह 140 वाला टेलीमार्केटिंग नंबर है, शायद बिक्री का कॉल। OTP या PIN कभी न बताएँ।',
     'nc_short':
@@ -629,6 +645,14 @@ const Map<String, Map<String, String>> kExtraStrings = {
         'या नंबरने तुम्हाला असा मेसेज पाठवला होता ज्याला ScamShield ने धोकादायक ठरवले.',
     'nc_intl':
         'हा आंतरराष्ट्रीय नंबर आहे. परदेशातून बँक, कुरिअर, पोलीस किंवा सरकारी कार्यालय म्हणून आलेले कॉल/मेसेज जवळजवळ नेहमीच स्कॅम असतात.',
+    'nc_intl_risky':
+        'या देश कोडवरून येणारे कॉल अनेकदा WhatsApp वरील बनावट नोकरी, गुंतवणूक आणि "डिजिटल अरेस्ट" स्कॅमशी जोडलेले असतात. पैसे पाठवू नका, कोणताही कोड सांगू नका.',
+    'nc_pattern':
+        'या नंबरमध्ये एकच अंक किंवा एकच भाग पुन्हा पुन्हा आहे. स्कॅमरना सहज मिळणारे नंबर आवडतात, पण काही खरे व्यवसायही असे नंबर वापरतात.',
+    'nc_ext_flag':
+        'नंबर तपासणारी एक सेवा या नंबरला फसवणूक किंवा अलीकडील गैरवापरासाठी {s}/100 गुण देते.',
+    'nc_ext_voip':
+        'हा इंटरनेट (VoIP) नंबर आहे, ज्याच्या मागे लपणे सोपे असते.',
     'nc_tele':
         'हा 140 चा टेलिमार्केटिंग नंबर आहे, बहुधा विक्रीचा कॉल. OTP किंवा PIN कधीही सांगू नका.',
     'nc_short':

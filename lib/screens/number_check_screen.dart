@@ -206,7 +206,7 @@ class _NumberCheckScreenState extends State<NumberCheckScreen> {
                 ),
               ),
               OutlinedButton.icon(
-                onPressed: _busy ? null : () => _example('+91 98765 43210'),
+                onPressed: _busy ? null : () => _example('+91 98200 31845'),
                 icon: const Icon(Icons.verified_outlined, size: 18),
                 label: const Text('Normal number'),
                 style: OutlinedButton.styleFrom(
@@ -228,16 +228,21 @@ class _NumberCheckScreenState extends State<NumberCheckScreen> {
   Widget _result() {
     final facts = _facts!;
     final rep = _reputation!;
-    final reported = rep.checked && rep.reported;
+    final community = rep.checked && rep.reported;
+    final outside = rep.externalFlagged;
+    final reported = community || outside;
     final careful = facts.warnings.isNotEmpty || _flaggedBefore;
 
     final String level = reported ? 'scam' : (careful ? 'suspicious' : '');
     final reasons = <String>[
-      if (reported)
+      if (community)
         _t('nc_rep_yes').replaceAll('{n}', '${rep.reportCount}') +
             (rep.category != null
                 ? ' ${_t('nc_rep_cat').replaceAll('{c}', rep.category!)}'
                 : ''),
+      if (outside)
+        _t('nc_ext_flag').replaceAll('{s}', '${rep.externalScore ?? 0}'),
+      if (outside && rep.externalFlags.contains('voip')) _t('nc_ext_voip'),
       if (_flaggedBefore) _t('nc_hist'),
       for (final w in facts.warnings) _t(w),
       if (!reported && rep.checked) _t('nc_rep_none'),

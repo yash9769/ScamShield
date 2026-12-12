@@ -51,6 +51,31 @@ class NumberFacts {
 class PhoneNumberCheck {
   PhoneNumberCheck._();
 
+  /// Country codes that Indian authorities and news reports have tied to
+  /// WhatsApp job, investment and "digital arrest" calls. A reason to be
+  /// careful, not proof: plenty of honest people use these numbers.
+  static const _riskyCountryCodes = [
+    '92',
+    '84',
+    '62',
+    '60',
+    '95',
+    '855',
+    '856',
+    '234',
+  ];
+
+  /// A number made of one digit repeated, or a short block repeated. Easy to
+  /// buy, and common on throwaway SIMs; some honest businesses use them too.
+  static bool _oddPattern(String n) {
+    // Seven or more of the same digit, e.g. 9999999912.
+    if (RegExp(r'(\d)\1{6,}').hasMatch(n)) return true;
+    // A two-digit pair repeated four or more times, e.g. 9898989898.
+    if (RegExp(r'(\d\d)\1{3,}').hasMatch(n)) return true;
+    // The same five digits twice, e.g. 9876598765.
+    return n.length == 10 && n.substring(0, 5) == n.substring(5);
+  }
+
   static NumberFacts analyze(String input) {
     final raw = input.trim();
     if (raw.isEmpty) return _invalid(raw);
@@ -91,7 +116,10 @@ class PhoneNumberCheck {
         kind: NumberKind.international,
         canonical: digits,
         display: '+$digits',
-        warnings: const ['nc_intl'],
+        warnings: [
+          'nc_intl',
+          if (_riskyCountryCodes.any(digits.startsWith)) 'nc_intl_risky',
+        ],
       );
     }
 
@@ -124,6 +152,7 @@ class PhoneNumberCheck {
         kind: NumberKind.indianMobile,
         canonical: local,
         display: '+91 ${local.substring(0, 5)} ${local.substring(5)}',
+        warnings: _oddPattern(local) ? const ['nc_pattern'] : const [],
       );
     }
     // Landline: area code + number, 8 to 10 digits after the trunk 0 is

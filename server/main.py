@@ -22,6 +22,7 @@ from typing import List, Optional
 from urllib.parse import urlparse
 
 import httpx
+import phone_lookup
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
@@ -490,6 +491,11 @@ class ReputationResponse(BaseModel):
     category: Optional[str] = None
     first_reported: Optional[str] = None
     last_reported: Optional[str] = None
+    # Optional outside check (phone numbers only, only when a key is set).
+    external_provider: Optional[str] = None
+    external_score: Optional[int] = None
+    external_flags: List[str] = []
+    external_flagged: bool = False
 
 class VerdictAgreement(str, Enum):
     # The verdict was right.
@@ -1958,12 +1964,22 @@ async def get_indicator_reputation(request: Request, indicator_type: ScamReportT
         logger.warning(f"Reputation lookup error: {e}")
         raise HTTPException(503, "Reputation lookup temporarily unavailable.")
 
+    ext = None
+    if indicator_type.value == "phone" and normalized.isdigit() and len(normalized) == 10:
+        ext = await phone_lookup.lookup(normalized)
+    ext_fields = (
+        dict(external_provider=ext["provider"], external_score=ext["score"],
+             external_flags=ext["flags"], external_flagged=ext["flagged"])
+        if ext else {}
+    )
+
     if not row:
         return ReputationResponse(
             indicator_type=indicator_type.value,
             indicator_value=normalized,
             reported=False,
             report_count=0,
+            **ext_fields,
         )
 
     return ReputationResponse(
@@ -1974,6 +1990,7 @@ async def get_indicator_reputation(request: Request, indicator_type: ScamReportT
         category=row[1],
         first_reported=row[2],
         last_reported=row[3],
+        **ext_fields,
     )
 
 @app.post("/feedback/verdict", response_model=VerdictFeedbackResponse)

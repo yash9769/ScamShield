@@ -31,18 +31,29 @@ class ReputationResult {
   final int reportCount;
   final String? category;
 
+  /// Optional outside check done by the server (only when it has a key).
+  final bool externalFlagged;
+  final int? externalScore;
+  final List<String> externalFlags;
+
   const ReputationResult({
     required this.checked,
     required this.reported,
     required this.reportCount,
     this.category,
+    this.externalFlagged = false,
+    this.externalScore,
+    this.externalFlags = const [],
   });
 
   const ReputationResult.unavailable()
     : checked = false,
       reported = false,
       reportCount = 0,
-      category = null;
+      category = null,
+      externalFlagged = false,
+      externalScore = null,
+      externalFlags = const [];
 }
 
 class CommunityReportService {
@@ -97,6 +108,12 @@ class CommunityReportService {
         reported: data['reported'] == true,
         reportCount: (data['report_count'] ?? 0) as int,
         category: data['category'] as String?,
+        externalFlagged: data['external_flagged'] == true,
+        externalScore: (data['external_score'] as num?)?.toInt(),
+        externalFlags: [
+          for (final f in (data['external_flags'] as List? ?? const []))
+            f.toString(),
+        ],
       );
     } catch (e) {
       debugPrint('CommunityReportService.checkReputation failed: $e');
