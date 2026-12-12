@@ -36,14 +36,17 @@ you through the literature and the method."
 
 ## Speaker 2: Literature Review and Methodology (about 1 min 45 s)
 
-**Slide 4, Literature Review (45 s)**
-"Three kinds of work exist. Almeida and colleagues built an SMS spam collection and
-showed that an SVM is a strong baseline, but it covers English spam, not India-specific
-fraud. Khonji and colleagues surveyed phishing detection, but that work is on email and
-web pages, with no explained verdict on the phone. Reputation services like VirusTotal
-and Google Safe Browsing flag known bad links, but a brand-new scam text may not be
-listed yet. So, to our knowledge, the gap is offline, explained verdicts for India-specific
-scam scripts, evaluated openly, including in Indian languages."
+**Slide 4, Literature Review (50 s)**
+"Recent work points the same way. Agarwal and colleagues, in 2025, studied 'Hi Mum and Dad'
+SMS scams, where the scammer chats with the victim instead of sending just a link. But that
+data is from the UK and has no on-phone explained verdict. Chen and colleagues, also 2025,
+surveyed how large language models write convincing phishing and how to defend against it,
+but that is not offline or India-specific. Roy and Cau, in 2025, showed that explained
+warnings help people spot phishing, but on web pages and email, not Indian-language SMS.
+Reputation services like VirusTotal and Google Safe Browsing flag known bad links, but a
+brand-new scam text may not be listed yet. So, to our knowledge, the gap is offline,
+explained verdicts for India-specific scam scripts, evaluated openly, including in
+Indian languages."
 
 **Slide 5, Methodology (60 s)**
 "We use three layers. Layer one is a set of rules that runs on the phone. It is instant

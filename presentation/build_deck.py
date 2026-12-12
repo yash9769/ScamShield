@@ -138,9 +138,9 @@ rect(s, 1.4, 3.9, 14.6, 5.4, NAVY, None, 1, MSO_SHAPE.ROUNDED_RECTANGLE, 0.05)
 text(s, 1.8, 4.1, 13.8, 2.6, "₹22,845 crore", 58, GOLD, True)
 text(s, 1.8, 6.7, 13.8, 2.4, "lost to cyber fraud in India in 2024, about 206% more than in 2023^{[1]}", 24, "FFFFFF")
 text(s, 1.4, 9.7, 14.6, 1.2, "The problem", 28, BLUE, True)
-for i, t in enumerate(["Only seconds to decide, under pressure^{[7],[8]}",
+for i, t in enumerate(["Scammers chat with victims, pose as family or officials^{[2]}",
                        "Scripts keep changing: digital arrest, KYC, fake jobs",
-                       "Many users prefer Hindi or Marathi"]):
+                       "57% of urban internet users prefer Indian languages^{[7]}"]):
     row(s, 1.4, 11.1 + i * 2.3, 14.6, 2.0, t, str(i + 1), RED, 22)
 text(s, 16.6, 3.9, 15.9, 1.2, "Our answer: ScamShield", 28, BLUE, True)
 ph_h = 10.4; ph_w = ph_h * 1179 / 1700
@@ -171,16 +171,17 @@ text(s, 21.8, 9.5, 10.4, 8.0, ["**No false alarms** on genuine messages", "**How
 
 # ───────────────────────── 3. Existing work and gap ─────────────────────────
 s = new_slide("Literature Review", 3,
-  "~40 s. Spam filters (Almeida), phishing surveys (Khonji) and reputation services (VirusTotal, Safe Browsing) exist. "
+  "~40 s. Recent work: Agarwal 2025 on Hi Mum and Dad SMS scams, Chen 2025 on LLM-written phishing, Roy and Cau 2025 on explained phishing warnings, and reputation services (VirusTotal, Safe Browsing). "
   "None gives offline, explained verdicts for India-specific scam scripts. Say 'to our knowledge'.")
 table(s, 1.4, 3.8, 31.1, [6.6, 12.0, 12.5], [
     ["Work", "What it shows", "Limit for our problem"],
-    ["Almeida et al., 2011^{[2]}", "SMS spam collection; SVM best baseline", "English spam, not India-specific fraud"],
-    ["Khonji et al., 2013^{[3]}", "Survey of phishing detection", "Email / web pages; no on-phone explained verdict"],
+    ["Agarwal et al., 2025^{[2]}", "“Hi Mum and Dad” SMS scams: scammers chat, not just send a link", "UK messages; no on-phone explained verdict"],
+    ["Chen et al., 2025^{[3]}", "SoK on LLM-written phishing and its defences", "Not offline, not India-specific"],
+    ["Roy et al., 2025^{[8]}; Cau et al., 2025^{[9]}", "Explained warnings help users spot phishing", "Web / email warnings, not Indian-language SMS"],
     ["Reputation services^{[4]}", "VirusTotal, Safe Browsing flag known bad links", "Brand-new scam texts may not be listed"],
-], 24, row_h=2.5)
-card(s, 1.4, 14.6, 31.1, 3.4, "FFF4E0", "E3B25C")
-text(s, 1.8, 14.8, 30.3, 3.0, "**Gap (to our knowledge):** offline, explained verdicts for India-specific scam scripts, "
+], 20, row_h=2.2)
+card(s, 1.4, 15.3, 31.1, 2.9, "FFF4E0", "E3B25C")
+text(s, 1.8, 15.4, 30.3, 2.7, "**Gap (to our knowledge):** offline, explained verdicts for India-specific scam scripts, "
      "evaluated openly, including in Indian languages.", 26, anchor=MSO_ANCHOR.MIDDLE)
 
 # ───────────────────────── 5. Methodology flow chart ─────────────────────────
@@ -275,22 +276,20 @@ text(s, 17.5, 15.05, 14.7, 3.1, "**Conclusion:** instant, explained verdicts; 0 
 # ───────────────────────── 9. References ─────────────────────────
 s = new_slide("References", 6, "Keep only if time allows. Do not read these out.")
 refs = [
- "[1] “Indians lost Rs 22,845 crore to cyber fraud in 2024, a 206% rise,” Scroll.in, Jul. 2025 (MHA reply, Lok Sabha).",
- "[2] T. A. Almeida et al., “Contributions to the study of SMS spam filtering,” ACM DocEng, 2011, pp. 259–262.",
- "[3] M. Khonji, Y. Iraqi, A. Jones, “Phishing detection: a literature survey,” IEEE Commun. Surveys & Tutorials, 15(4), 2013.",
- "[4] VirusTotal API v3 and Google Safe Browsing API documentation.",
- "[5] Digital Personal Data Protection Act, 2023 (India).",
- "[6] National Cybercrime Reporting Portal, cybercrime.gov.in; helpline 1930 (I4C, MHA).",
- "[7] F. Stajano, P. Wilson, “Understanding scam victims,” Commun. ACM, 54(3), 2011, pp. 70–75.",
- "[8] M. Whitty, “The scammers persuasive techniques model,” British J. of Criminology, 53(4), 2013.",
- "[9] S. Sheng et al., “Who falls for phish?,” ACM CHI, 2010, pp. 373–382.",
- "[10] S. Egelman, L. Cranor, J. Hong, “You’ve been warned,” ACM CHI, 2008, pp. 1065–1074.",
- "[11] M. Sahami et al., “A Bayesian approach to filtering junk e-mail,” AAAI-98 Workshop, 1998.",
- "[12] T. Joachims, “Text categorization with support vector machines,” ECML, 1998, pp. 137–142.",
- "[13] F. Sebastiani, “Machine learning in automated text categorization,” ACM Comput. Surv., 34(1), 2002.",
+ "[1] “Indians lost Rs 22,845 crore to cyber fraud in 2024, a 206% rise from previous year: Centre,” Scroll.in, Jul. 2025 (MHA reply, Lok Sabha).",
+ "[2] S. Agarwal, E. Harvey, E. Mariconti, G. Suarez-Tangil, M. Vasek, “‘Hey mum, I dropped my phone down the toilet’: Investigating Hi Mum and Dad SMS scams in the United Kingdom,” USENIX Security, 2025.",
+ "[3] F. Chen, T. Wu, V. Nguyen, C. Rudolph, “SoK: Systematizing generation, characteristics, and defenses in LLM-generated phishing,” arXiv:2508.21457, 2025.",
+ "[4] VirusTotal API v3 and Google Safe Browsing API documentation, accessed 2026.",
+ "[5] Digital Personal Data Protection Act, 2023, and DPDP Rules, 2025 (MeitY, Nov. 2025).",
+ "[6] National Cybercrime Reporting Portal, cybercrime.gov.in; helpline 1930 (I4C, MHA), accessed 2026.",
+ "[7] Kantar and IAMAI, “Internet in India 2024,” 2025.",
+ "[8] S. S. Roy, C. Torres, S. Nilizadeh, “‘Explain, Don’t Just Warn!’ A real-time framework for generating phishing warnings with contextual cues,” arXiv:2505.06836, 2025.",
+ "[9] F. M. Cau, G. Desolda, F. Greco, L. D. Spano, L. Viganò, “Can large language models automate phishing warning explanations? A controlled experiment on effectiveness and user perception,” arXiv:2507.07916, 2025.",
+ "[10] F. Sharevski, J. Vander Loop, B. Evans, A. Ponticello, “(Blind) users really do heed aural telephone scam warnings,” arXiv:2412.04014, 2024.",
+ "[11] “Indians lost INR 1,935 Cr to digital arrest scams in 2024: Govt,” Inc42, 2025 (MHA data).",
 ]
-text(s, 1.4, 3.6, 15.6, 14.4, refs[:6], 18, gap=9)
-text(s, 17.4, 3.6, 15.2, 14.4, refs[6:], 18, gap=9)
+text(s, 1.4, 3.6, 15.6, 14.4, refs[:6], 17, gap=9)
+text(s, 17.4, 3.6, 15.2, 14.4, refs[6:], 17, gap=9)
 
 out = os.path.join(HERE, "ScamShield_Aavishkar_Presentation_v2.pptx")
 prs.save(out); print("saved", out)
