@@ -39,17 +39,17 @@ CSS = f"""
 @page {{ size:1000mm 1000mm; margin:0; }}
 html,body {{ width:3780px; height:3780px; background:var(--bg); font-family:'Plex','PlexDev',sans-serif; color:var(--ink); }}
 .poster {{ width:3780px; height:3780px; padding:60px 70px 56px; display:grid; grid-template-rows:auto 1fr auto; gap:44px; }}
-header {{ background:var(--navy); color:#fff; border-radius:36px; padding:30px 56px; display:grid; grid-template-columns:auto 1fr auto; gap:56px; align-items:center; }}
-header img.logo {{ width:210px; height:210px; border-radius:44px; background:#fff; padding:8px; }}
-header h1 {{ font-size:96px; line-height:1.05; font-weight:700; letter-spacing:-1px; }}
-header h1 span {{ color:#8fb0ff; }}
-header .sub {{ font-size:46px; margin-top:16px; color:#d5e0fb; font-weight:400; }}
-header .team {{ margin-top:22px; font-size:42px; color:#fff; font-weight:500; }}
-header .team em {{ font-style:normal; color:#ffd88a; }}
-.meta {{ text-align:right; font-size:42px; line-height:1.4; min-width:900px; }}
-.meta b {{ font-size:54px; display:block; color:#ffd88a; }}
-.meta .tags {{ margin-top:14px; display:flex; gap:14px; justify-content:flex-end; flex-wrap:wrap; }}
-.tag {{ border:3px solid #8fb0ff; border-radius:18px; padding:6px 22px; font-size:40px; }}
+header {{ background:#fff; color:var(--ink); border-radius:36px; border:8px solid var(--blue); padding:26px 56px; display:grid; grid-template-columns:auto 1fr auto; gap:56px; align-items:center; }}
+header img.logo {{ width:210px; height:210px; border-radius:44px; background:#0f1f3d; padding:8px; }}
+header h1 {{ font-size:96px; line-height:1.05; font-weight:700; letter-spacing:-1px; color:var(--navy); }}
+header h1 span {{ color:var(--blue); }}
+header .sub {{ font-size:46px; margin-top:16px; color:#2d3b57; font-weight:500; }}
+.meta {{ width:1180px; text-align:center; }}
+.meta .ev {{ background:var(--navy); color:#fff; border-radius:22px; padding:16px 20px 14px; }}
+.meta .ev b {{ display:block; font-size:62px; font-weight:700; color:#fff; line-height:1.1; }}
+.meta .ev span {{ display:block; font-size:36px; font-weight:500; margin-top:6px; color:#fff; }}
+.meta .tags {{ margin-top:16px; display:grid; grid-template-columns:2.4fr 1fr 1.7fr; gap:12px; }}
+.tag {{ background:var(--blue); color:#fff; border-radius:18px; padding:12px 10px; font-size:36px; font-weight:700; text-align:center; line-height:1.15; }}
 main {{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:44px; min-height:0; }}
 .col {{ display:flex; flex-direction:column; gap:30px; min-height:0; }}
 section {{ background:#fff; border:3px solid var(--line); border-radius:30px; overflow:hidden; flex:none; }}
@@ -170,8 +170,8 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
     <h1>ScamShield<span>:</span> Offline-First, Explainable<br>Scam Checking for Indian Users</h1>
     <div class="sub">A rule engine on the phone; server and AI help only when the rules are unsure</div>
   </div>
-  <div class="meta"><b>Aavishkar 2026–27</b>University of Mumbai<br>Inter-Collegiate / Institute / Department<br>Research Convention
-    <div class="tags"><span class="tag">Category: Engineering and Technology</span><span class="tag">Level: UG</span><span class="tag">Slot No.: {TEAM['slot'] or '________'}</span></div></div>
+  <div class="meta"><div class="ev"><b>Aavishkar 2026–27</b><span>University of Mumbai · Inter-Collegiate / Institute / Department Research Convention</span></div>
+    <div class="tags"><span class="tag">Engineering and Technology</span><span class="tag">Level: UG</span><span class="tag">Slot No.: {TEAM['slot'] or '________'}</span></div></div>
 </header>
 
 <main>
