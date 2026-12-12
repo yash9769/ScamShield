@@ -100,7 +100,7 @@ Practise with a stopwatch once. Rehearse the hand-offs: "my colleague will..."
   scam patterns. It is not a public benchmark, so we call the numbers indicative.
 - **Why is Hindi and Marathi so low?** Rules started English-only. We added Hindi and Marathi rules; they still
   trail English (65-70% against 85%).
-- **Is the 76% reliable?** It is 80 self-written scams, so treat it as an indication, not a
+- **Is the 73% reliable?** It is 300 self-written scams scored on the first pass, backed by 777 public Indian-style scams (54% to 74%), so treat it as an indication, not a
   benchmark. Real scams will differ.
 - **Does it work offline?** Text checks do. Image, voice and APK scans need the server.
 - **Why not just use AI for everything?** Rules are instant, free and private. AI is used

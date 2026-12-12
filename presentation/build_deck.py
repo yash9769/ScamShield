@@ -240,7 +240,7 @@ s = new_slide("Results", 5,
   "are strict, 0 false popups, but only about half of scams trigger one. Public sets: 9,636 genuine, 6 flagged, none popped. Rules only, one phone."
   )
 for i, (big, cap, col) in enumerate([("0", "false popups on 10,217 genuine messages", GREEN),
-                                     ("76%", "unseen scams flagged (was 41%)", BLUE),
+                                     ("73%", "300 unseen scams flagged (was 30%)", BLUE),
                                      ("25% → 70%", "Hindi scams flagged, before → after", AMBER)]):
     x = 1.4 + i * 10.55
     rect(s, x, 3.7, 10.0, 3.6, col, None, 1, MSO_SHAPE.ROUNDED_RECTANGLE, 0.08)
@@ -287,7 +287,7 @@ refs = [
  "[8] S. S. Roy, C. Torres, S. Nilizadeh, “‘Explain, Don’t Just Warn!’ A real-time framework for generating phishing warnings with contextual cues,” arXiv:2505.06836, 2025.",
  "[9] F. M. Cau, G. Desolda, F. Greco, L. D. Spano, L. Viganò, “Can large language models automate phishing warning explanations? A controlled experiment on effectiveness and user perception,” arXiv:2507.07916, 2025.",
  "[10] F. Sharevski, J. Vander Loop, B. Evans, A. Ponticello, “(Blind) users really do heed aural telephone scam warnings,” arXiv:2412.04014, 2024.",
- "[11] “Indians lost INR 1,935 Cr to digital arrest scams in 2024: Govt,” Inc42, 2025 (MHA data).",
+ "[11] “After 465% spike in 2024, MHA data shows digital arrest scams are on a decline in India,” ThePrint, 2026 (Rs 644 crore in 2025; provisional).",
 ]
 text(s, 1.4, 3.6, 15.6, 14.4, refs[:6], 17, gap=9)
 text(s, 17.4, 3.6, 15.2, 14.4, refs[6:], 17, gap=9)

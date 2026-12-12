@@ -75,7 +75,7 @@ td.n, th.n {{ text-align:right; white-space:nowrap; }}
 .bottom {{ display:grid; grid-template-columns:auto 1fr; gap:44px; }}
 .shots {{ background:#fff; border:3px solid var(--line); border-radius:30px; padding:26px 36px 24px; }}
 .shots h2 {{ font-size:54px; margin-bottom:12px; }}
-.phones {{ display:grid; grid-template-columns:repeat(6,346px); gap:20px; }}
+.phones {{ display:grid; grid-template-columns:repeat(6,338px); gap:20px; }}
 figure.phone {{ text-align:center; }}
 .screen {{ border:9px solid #111; border-radius:36px; overflow:hidden; background:#111; }}
 .screen img {{ width:100%; display:block; }}
@@ -185,13 +185,13 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
 <div class="col">
   <section><h2>Abstract</h2><div class="body">
    <p>Scam texts, fake KYC / UPI links, “digital arrest” calls and bad apps cost India crores. <b>ScamShield</b> is an Android app (Flutter) with a FastAPI server. A rule engine on the phone gives an instant <b>Safe / Suspicious / Scam</b> verdict with reasons, offline.</p>
-   <p>Rules in English, Hindi, Marathi and Hinglish were added. On 80 never-seen scams the rules flagged <b>76%</b> (before: 41%); Hindi rose from 25% to 70%. Tested on <b>12,300+</b> messages in all.</p>
+   <p>Rules in English, Hindi, Marathi and Hinglish were added. On <b>300 never-seen scams</b> the rules flagged <b>73%</b> (before: 30%); on 777 Indian-style public scams, 74% (before: 54%). In all, <b>12,300+</b> messages were tested.</p>
   </div></section>
 
   <section><h2>Introduction</h2><div class="body">
    <div class="hl"><b class="num">₹22,495 crore</b>lost to cyber fraud in India in 2025, over 28 lakh complaints (provisional, MHA data)<span class="cite">[1]</span></div>
    <ul>
-    <li>Scammers chat with victims and pose as family or officials<span class="cite">[2]</span>; “digital arrest” cost <b>₹1,935 crore</b> in 2024<span class="cite">[11]</span>.</li>
+    <li>Scammers chat with victims and pose as family or officials<span class="cite">[2]</span>; “digital arrest” cost <b>₹644 crore</b> in 2025<span class="cite">[11]</span>.</li>
     <li>57% of urban internet users prefer Indian-language content<span class="cite">[7]</span>.</li>
     <li>Explained warnings help people spot scams<span class="cite">[8]–[10]</span>; call <b>1930</b><span class="cite">[6]</span>.</li>
    </ul>
@@ -292,7 +292,7 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8"><title>ScamShield po
      <p>[8] S. S. Roy, C. Torres, S. Nilizadeh, “‘Explain, Don’t Just Warn!’ A real-time framework for generating phishing warnings with contextual cues,” arXiv:2505.06836, 2025.</p>
      <p>[9] F. M. Cau, G. Desolda, F. Greco, L. D. Spano, L. Viganò, “Can large language models automate phishing warning explanations? A controlled experiment on effectiveness and user perception,” arXiv:2507.07916, 2025.</p>
      <p>[10] F. Sharevski, J. Vander Loop, B. Evans, A. Ponticello, “(Blind) users really do heed aural telephone scam warnings,” arXiv:2412.04014, 2024.</p>
-     <p>[11] “Indians lost INR 1,935 Cr to digital arrest scams in 2024: Govt,” Inc42, 2025 (MHA data).</p></div>
+     <p>[11] “After 465% spike in 2024, MHA data shows digital arrest scams are on a decline in India,” ThePrint, 2026 (17,264 cases, Rs 644 crore in 2025; Rs 1,918 crore in 2024; provisional).</p></div>
   </div>
 </div>
 </div></body></html>"""
